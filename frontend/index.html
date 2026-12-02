@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Virtual Mouse — Control Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased">
+  <!-- Header & Telemetry Bar -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur px-6 py-4">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse" id="wsDot"></div>
+        <div>
+          <h1 class="text-lg font-semibold tracking-tight text-white">AI Virtual Mouse</h1>
+          <p class="text-xs text-slate-400">MediaPipe Holistic + FastAPI WebSocket Controller</p>
+        </div>
+      </div>
+
+      <!-- Telemetry Bar -->
+      <div class="flex flex-wrap items-center gap-3 text-sm">
+        <div class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 flex items-center gap-2">
+          <span class="text-slate-400 text-xs uppercase">FPS</span>
+          <span id="fpsValue" class="font-mono font-semibold text-emerald-400">0.0</span>
+        </div>
+
+        <div class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 flex items-center gap-2">
+          <span class="text-slate-400 text-xs uppercase">Landmark</span>
+          <span id="coordsValue" class="font-mono text-sky-400">—</span>
+        </div>
+
+        <div class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 flex items-center gap-2">
+          <span class="text-slate-400 text-xs uppercase">WS</span>
+          <span id="wsStatus" class="font-medium text-amber-400">Connecting...</span>
+        </div>
+
+        <!-- Click Event Flash Badge -->
+        <div
+          id="clickToast"
+          class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 font-semibold text-xs uppercase tracking-wider transition-all duration-150"
+        >
+          No Click
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Left / Center: Live Camera Viewport -->
+    <section class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3 shadow-xl">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Live Camera Viewport</span>
+          <span id="stateBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+            IDLE
+          </span>
+        </div>
+        <span id="modeLabel" class="text-xs font-mono text-slate-400">MODE: AUTO</span>
+      </div>
+
+      <div class="relative w-full aspect-[4/3] bg-slate-950 rounded-xl overflow-hidden border border-slate-800 flex items-center justify-center">
+        <img
+          id="videoFeed"
+          alt="Live webcam preview"
+          class="w-full h-full object-contain select-none"
+        />
+
+        <!-- Interactive Active Bounding Box Overlay -->
+        <div
+          id="boundingBoxOverlay"
+          class="pointer-events-none absolute border-2 border-emerald-400/80 rounded-lg transition-all duration-100 shadow-[0_0_20px_rgba(16,185,129,0.15)]"
+          style="left: 15%; right: 15%; top: 20%; bottom: 20%;"
+        >
+          <span
+            id="overlayLabel"
+            class="absolute -top-6 left-2 text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-900/90 text-emerald-400 border border-emerald-500/40"
+          >
+            ACTIVE BOX
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Controls & Live Tuning -->
+    <aside class="flex flex-col gap-6">
+      <!-- Quick Action Controls -->
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col gap-4 shadow-xl">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">Mode &amp; Control</h2>
+          <span class="text-[11px] text-slate-500">Keys: 1-4, M, Space, Q/Esc</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2" id="modeButtons">
+          <button data-mode="AUTO" class="mode-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">
+            1. AUTO
+          </button>
+          <button data-mode="FINGER_ONLY" class="mode-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">
+            2. FINGER ONLY
+          </button>
+          <button data-mode="HEAD_ONLY" class="mode-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">
+            3. HEAD ONLY
+          </button>
+          <button data-mode="PAUSED" class="mode-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">
+            4. PAUSED
+          </button>
+        </div>
+
+        <button
+          id="cursorToggleBtn"
+          class="w-full py-2.5 px-4 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center justify-between"
+        >
+          <span>OS Cursor Control</span>
+          <span id="cursorToggleState" class="font-mono text-xs px-2 py-0.5 rounded bg-black/25">ON</span>
+        </button>
+
+        <button
+          id="stopServerBtn"
+          class="w-full py-2.5 px-4 rounded-xl text-sm font-semibold bg-rose-700 hover:bg-rose-600 text-white transition flex items-center justify-between"
+        >
+          <span>Stop App</span>
+          <span class="font-mono text-xs px-2 py-0.5 rounded bg-black/25">Q / Esc / Ctrl+Shift+Q</span>
+        </button>
+
+        <p class="text-[11px] text-slate-500 leading-relaxed">
+          Global hotkeys (work anywhere): <span class="text-slate-300 font-mono">Ctrl+Shift+P</span> pause/resume,
+          <span class="text-slate-300 font-mono">Ctrl+Shift+Q</span> stop.
+        </p>
+      </section>
+
+      <!-- Live Tuning Sliders -->
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col gap-5 shadow-xl">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">Live Tuning</h2>
+
+        <!-- Cursor Smoothing -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex justify-between text-xs">
+            <label for="smoothingSlider" class="text-slate-300 font-medium">Cursor Smoothing</label>
+            <span id="smoothingVal" class="font-mono text-sky-400">5</span>
+          </div>
+          <input
+            id="smoothingSlider"
+            type="range"
+            min="1"
+            max="15"
+            value="5"
+            class="w-full accent-sky-400 cursor-pointer"
+          />
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>1 (Fast)</span>
+            <span>15 (Smooth)</span>
+          </div>
+        </div>
+
+        <!-- Active Box Margin -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex justify-between text-xs">
+            <label for="marginSlider" class="text-slate-300 font-medium">Active Box Margin</label>
+            <span id="marginVal" class="font-mono text-emerald-400">100px</span>
+          </div>
+          <input
+            id="marginSlider"
+            type="range"
+            min="40"
+            max="200"
+            value="100"
+            class="w-full accent-emerald-400 cursor-pointer"
+          />
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>40px (Wide)</span>
+            <span>200px (Tight)</span>
+          </div>
+        </div>
+
+        <!-- Pinch Click Threshold -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex justify-between text-xs">
+            <label for="pinchSlider" class="text-slate-300 font-medium">Pinch Click Threshold</label>
+            <span id="pinchVal" class="font-mono text-amber-400">30px</span>
+          </div>
+          <input
+            id="pinchSlider"
+            type="range"
+            min="15"
+            max="60"
+            value="30"
+            class="w-full accent-amber-400 cursor-pointer"
+          />
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>15px (Strict)</span>
+            <span>60px (Sensitive)</span>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

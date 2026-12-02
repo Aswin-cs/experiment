@@ -1,0 +1,356 @@
+"""Background computer-vision tracker using OpenCV, MediaPipe Holistic, and PyAutoGUI."""
+
+from __future__ import annotations
+
+import os
+
+# Fix Windows Media Foundation error -1072875772 on USB webcams before importing cv2
+os.environ.setdefault("OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS", "0")
+
+import base64
+import ctypes
+import math
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from typing import Any
+
+import cv2
+import mediapipe as mp
+import numpy as np
+import pyautogui
+
+pyautogui.FAILSAFE = False
+pyautogui.PAUSE = 0
+
+VALID_MODES = ("AUTO", "FINGER_ONLY", "HEAD_ONLY", "PAUSED")
+
+
+@dataclass
+class TrackerConfig:
+    """Live-tunable parameters controllable from the WebSocket UI."""
+
+    smoothing: int = 5          # 1 (raw/fast) to 15 (very smooth)
+    box_margin: int = 100       # 40px to 200px active control margin
+    pinch_threshold: int = 30   # 15px to 60px distance between index (8) & thumb (4)
+    mouth_threshold: float = 0.035  # Normalized vertical lip distance (13 vs 14)
+    mode: str = "AUTO"          # AUTO | FINGER_ONLY | HEAD_ONLY | PAUSED
+    cursor_enabled: bool = True
+
+
+class VirtualMouseTracker:
+    """Runs MediaPipe Holistic in a background thread and streams frames + telemetry."""
+
+    def __init__(
+        self,
+        camera_index: int = 0,
+        width: int = 640,
+        height: int = 480,
+        on_stop: Callable[[], None] | None = None,
+    ) -> None:
+        self.camera_index = camera_index
+        self.width = width
+        self.height = height
+        self.on_stop = on_stop
+        self.screen_width, self.screen_height = pyautogui.size()
+
+        self._config = TrackerConfig()
+        self._config_lock = threading.Lock()
+        self._state_lock = threading.Lock()
+
+        self._running = False
+        self._thread: threading.Thread | None = None
+
+        self._prev_x: float | None = None
+        self._prev_y: float | None = None
+        self._left_cooldown = 0
+        self._right_cooldown = 0
+        self._hotkey_p_down = False
+        self._hotkey_q_down = False
+
+        self._latest_payload: dict[str, Any] = {
+            "fps": 0.0,
+            "mode": self._config.mode,
+            "active_source": "IDLE",
+            "cursor_enabled": self._config.cursor_enabled,
+            "camera_available": False,
+            "coords": None,
+            "click_event": None,
+            "config": asdict(self._config),
+            "frame": "",
+            "frame_width": self.width,
+            "frame_height": self.height,
+        }
+
+    def start(self) -> None:
+        """Start the background tracking thread if not already running."""
+        if self._running:
+            return
+        self._running = True
+        self._thread = threading.Thread(target=self._run_loop, name="VisionTracker", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        """Signal the background thread to stop and wait briefly for exit."""
+        self._running = False
+        if self._thread is not None:
+            self._thread.join(timeout=3.0)
+            self._thread = None
+
+    def update_config(self, updates: dict[str, Any]) -> dict[str, Any]:
+        """Apply partial live config updates from the WebSocket client."""
+        with self._config_lock:
+            if "smoothing" in updates:
+                self._config.smoothing = int(np.clip(int(updates["smoothing"]), 1, 15))
+            if "box_margin" in updates:
+                self._config.box_margin = int(np.clip(int(updates["box_margin"]), 40, 200))
+            if "pinch_threshold" in updates:
+                self._config.pinch_threshold = int(np.clip(int(updates["pinch_threshold"]), 15, 60))
+            if "mode" in updates and updates["mode"] in VALID_MODES:
+                if self._config.mode != updates["mode"]:
+                    self._prev_x = None
+                    self._prev_y = None
+                self._config.mode = updates["mode"]
+            if "cursor_enabled" in updates:
+                enabled = bool(updates["cursor_enabled"])
+                if not enabled:
+                    self._prev_x = None
+                    self._prev_y = None
+                self._config.cursor_enabled = enabled
+            return asdict(self._config)
+
+    def get_latest_payload(self) -> dict[str, Any]:
+        """Return a thread-safe snapshot of the latest frame and telemetry."""
+        with self._state_lock:
+            return dict(self._latest_payload)
+
+    def _move_cursor_px(
+        self,
+        px_x: float,
+        px_y: float,
+        x_min: int,
+        y_min: int,
+        x_max: int,
+        y_max: int,
+        smoothing: int,
+        cursor_enabled: bool,
+    ) -> tuple[int, int]:
+        """Map frame pixel coordinates inside the active box to OS screen coordinates."""
+        target_x = float(np.interp(px_x, [x_min, x_max], [0, self.screen_width - 1]))
+        target_y = float(np.interp(px_y, [y_min, y_max], [0, self.screen_height - 1]))
+
+        if self._prev_x is None or self._prev_y is None:
+            smooth_x, smooth_y = target_x, target_y
+        else:
+            alpha = 1.0 / max(1, smoothing)
+            smooth_x = self._prev_x + alpha * (target_x - self._prev_x)
+            smooth_y = self._prev_y + alpha * (target_y - self._prev_y)
+
+        smooth_x = float(np.clip(smooth_x, 0, self.screen_width - 1))
+        smooth_y = float(np.clip(smooth_y, 0, self.screen_height - 1))
+        self._prev_x, self._prev_y = smooth_x, smooth_y
+
+        ix, iy = int(round(smooth_x)), int(round(smooth_y))
+        if cursor_enabled:
+            pyautogui.moveTo(ix, iy)
+        return ix, iy
+
+    def _make_placeholder_frame(self, text: str) -> np.ndarray:
+        """Create a dark status frame when no physical webcam is available."""
+        frame = np.zeros((self.height, self.width, 3), dtype=np.uint8)
+        frame[:] = (24, 24, 32)
+        cv2.putText(
+            frame,
+            text,
+            (self.width // 2 - 190, self.height // 2),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.8,
+            (180, 190, 210),
+            2,
+            cv2.LINE_AA,
+        )
+        return frame
+
+    def _poll_global_hotkeys(self) -> None:
+        """Check global Windows hotkeys: Ctrl+Shift+P (toggle cursor) and Ctrl+Shift+Q (stop)."""
+        if os.name != "nt":
+            return
+        user32 = ctypes.windll.user32
+        ctrl = (user32.GetAsyncKeyState(0x11) & 0x8000) != 0
+        shift = (user32.GetAsyncKeyState(0x10) & 0x8000) != 0
+        p_down = ctrl and shift and (user32.GetAsyncKeyState(ord("P")) & 0x8000) != 0
+        q_down = ctrl and shift and (user32.GetAsyncKeyState(ord("Q")) & 0x8000) != 0
+
+        if p_down and not self._hotkey_p_down:
+            with self._config_lock:
+                self._config.cursor_enabled = not self._config.cursor_enabled
+                if not self._config.cursor_enabled:
+                    self._prev_x = None
+                    self._prev_y = None
+        self._hotkey_p_down = p_down
+
+        if q_down and not self._hotkey_q_down:
+            self._running = False
+            if self.on_stop is not None:
+                self.on_stop()
+        self._hotkey_q_down = q_down
+
+    def _run_loop(self) -> None:
+        cap = cv2.VideoCapture(self.camera_index)
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
+        camera_available = cap.isOpened()
+
+        mp_holistic = mp.solutions.holistic
+        prev_time = time.perf_counter()
+
+        with mp_holistic.Holistic(
+            min_detection_confidence=0.6,
+            min_tracking_confidence=0.6,
+            model_complexity=1,
+            refine_face_landmarks=True,
+        ) as holistic:
+            while self._running:
+                self._poll_global_hotkeys()
+                if not self._running:
+                    break
+                with self._config_lock:
+                    cfg = TrackerConfig(**asdict(self._config))
+
+                if self._left_cooldown > 0:
+                    self._left_cooldown -= 1
+                if self._right_cooldown > 0:
+                    self._right_cooldown -= 1
+
+                if camera_available:
+                    ret, raw_frame = cap.read()
+                    if not ret:
+                        camera_available = False
+                        frame = self._make_placeholder_frame("Camera stream interrupted")
+                        results = None
+                    else:
+                        frame = cv2.flip(raw_frame, 1)
+                        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                        rgb.flags.writeable = False
+                        results = holistic.process(rgb)
+                        rgb.flags.writeable = True
+                else:
+                    frame = self._make_placeholder_frame("No Webcam Detected (Standby)")
+                    results = None
+                    time.sleep(0.05)
+
+                fh, fw = frame.shape[:2]
+                active_source = "IDLE"
+                click_event: str | None = None
+                coords: dict[str, int] | None = None
+
+                has_right_hand = results is not None and results.right_hand_landmarks is not None
+                has_face = results is not None and results.face_landmarks is not None
+
+                use_finger = False
+                use_head = False
+
+                if cfg.mode == "PAUSED":
+                    active_source = "PAUSED"
+                elif cfg.mode == "AUTO":
+                    if has_right_hand:
+                        use_finger = True
+                        active_source = "FINGER"
+                    elif has_face:
+                        use_head = True
+                        active_source = "HEAD"
+                elif cfg.mode == "FINGER_ONLY":
+                    if has_right_hand:
+                        use_finger = True
+                        active_source = "FINGER"
+                elif cfg.mode == "HEAD_ONLY":
+                    if has_face:
+                        use_head = True
+                        active_source = "HEAD"
+
+                if use_finger and results is not None:
+                    x_min = min(cfg.box_margin, fw // 2 - 20)
+                    y_min = min(cfg.box_margin, fh // 2 - 20)
+                    x_max = fw - x_min
+                    y_max = fh - y_min
+
+                    hand_lms = results.right_hand_landmarks.landmark
+                    idx_lm = hand_lms[8]
+                    thm_lm = hand_lms[4]
+
+                    ix, iy = int(idx_lm.x * fw), int(idx_lm.y * fh)
+                    tx, ty = int(thm_lm.x * fw), int(thm_lm.y * fh)
+
+                    cv2.circle(frame, (ix, iy), 8, (0, 255, 255), -1, cv2.LINE_AA)
+                    cv2.circle(frame, (tx, ty), 7, (255, 0, 255), -1, cv2.LINE_AA)
+                    cv2.line(frame, (ix, iy), (tx, ty), (0, 255, 255), 2)
+
+                    sx, sy = self._move_cursor_px(
+                        ix, iy, x_min, y_min, x_max, y_max, cfg.smoothing, cfg.cursor_enabled
+                    )
+                    coords = {"landmark_x": ix, "landmark_y": iy, "screen_x": sx, "screen_y": sy}
+
+                    pinch_px = math.hypot(ix - tx, iy - ty)
+                    if pinch_px < cfg.pinch_threshold and self._left_cooldown == 0:
+                        if cfg.cursor_enabled:
+                            pyautogui.click(button="left")
+                        self._left_cooldown = 15
+                        click_event = "LEFT_CLICK"
+
+                elif use_head and results is not None:
+                    # Tighter central box for comfortable neck movement
+                    head_margin_x = min(int(cfg.box_margin * 1.4), fw // 2 - 20)
+                    head_margin_y = min(int(cfg.box_margin * 1.1), fh // 2 - 20)
+                    x_min, y_min = head_margin_x, head_margin_y
+                    x_max, y_max = fw - x_min, fh - y_min
+
+                    face_lms = results.face_landmarks.landmark
+                    nose = face_lms[1]
+                    upper_lip = face_lms[13]
+                    lower_lip = face_lms[14]
+
+                    nx, ny = int(nose.x * fw), int(nose.y * fh)
+                    ux, uy = int(upper_lip.x * fw), int(upper_lip.y * fh)
+                    lx, ly = int(lower_lip.x * fw), int(lower_lip.y * fh)
+
+                    cv2.circle(frame, (nx, ny), 8, (255, 191, 0), -1, cv2.LINE_AA)
+                    cv2.line(frame, (ux, uy), (lx, ly), (255, 0, 255), 2)
+
+                    sx, sy = self._move_cursor_px(
+                        nx, ny, x_min, y_min, x_max, y_max, cfg.smoothing, cfg.cursor_enabled
+                    )
+                    coords = {"landmark_x": nx, "landmark_y": ny, "screen_x": sx, "screen_y": sy}
+
+                    mouth_open = abs(lower_lip.y - upper_lip.y)
+                    if mouth_open > cfg.mouth_threshold and self._right_cooldown == 0:
+                        if cfg.cursor_enabled:
+                            pyautogui.click(button="right")
+                        self._right_cooldown = 20
+                        click_event = "RIGHT_CLICK"
+
+                ok, buffer = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 75])
+                frame_b64 = base64.b64encode(buffer).decode("ascii") if ok else ""
+
+                now = time.perf_counter()
+                dt = now - prev_time
+                prev_time = now
+                fps = round(1.0 / dt, 1) if dt > 0 else 0.0
+
+                with self._state_lock:
+                    self._latest_payload = {
+                        "fps": fps,
+                        "mode": cfg.mode,
+                        "active_source": active_source,
+                        "cursor_enabled": cfg.cursor_enabled,
+                        "camera_available": camera_available,
+                        "coords": coords,
+                        "click_event": click_event,
+                        "config": asdict(cfg),
+                        "frame": frame_b64,
+                        "frame_width": fw,
+                        "frame_height": fh,
+                    }
+
+        if camera_available:
+            cap.release()

@@ -1,0 +1,96 @@
+"""FastAPI server serving the control dashboard and WebSocket telemetry/video stream."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import os
+import signal
+from pathlib import Path
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from backend.tracker import VirtualMouseTracker
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+FRONTEND_DIR = BASE_DIR / "frontend"
+
+
+def request_shutdown() -> None:
+    """Trigger a graceful server shutdown from a stop button or global hotkey."""
+    os.kill(os.getpid(), signal.SIGINT)
+
+
+tracker = VirtualMouseTracker(on_stop=request_shutdown)
+
+
+@contextlib.asynccontextmanager
+async def lifespan(_: FastAPI):
+    """Start the computer-vision tracker on server startup and stop on shutdown."""
+    tracker.start()
+    try:
+        yield
+    finally:
+        tracker.stop()
+
+
+app = FastAPI(title="AI Virtual Mouse Dashboard", lifespan=lifespan)
+
+if FRONTEND_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
+
+
+@app.get("/")
+async def index() -> FileResponse:
+    """Serve the main dark-mode control dashboard."""
+    return FileResponse(FRONTEND_DIR / "index.html")
+
+
+@app.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket) -> None:
+    """Stream base64 JPEG preview frames + telemetry while receiving live config updates."""
+    await websocket.accept()
+
+    async def receive_updates() -> None:
+        while True:
+            raw = await websocket.receive_text()
+            try:
+                data = json.loads(raw)
+                if isinstance(data, dict):
+                    if data.get("action") == "stop":
+                        tracker.stop()
+                        request_shutdown()
+                        break
+                    tracker.update_config(data)
+            except json.JSONDecodeError:
+                continue
+
+    async def send_telemetry() -> None:
+        while True:
+            payload = tracker.get_latest_payload()
+            await websocket.send_json(payload)
+            await asyncio.sleep(1 / 30)
+
+    recv_task = asyncio.create_task(receive_updates())
+    send_task = asyncio.create_task(send_telemetry())
+
+    try:
+        done, pending = await asyncio.wait(
+            [recv_task, send_task],
+            return_when=asyncio.FIRST_COMPLETED,
+        )
+        for task in pending:
+            task.cancel()
+        for task in done:
+            exc = task.exception()
+            if exc and not isinstance(exc, WebSocketDisconnect):
+                raise exc
+    except WebSocketDisconnect:
+        pass
+    finally:
+        for task in (recv_task, send_task):
+            if not task.done():
+                task.cancel()

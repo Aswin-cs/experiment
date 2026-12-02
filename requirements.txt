@@ -1,0 +1,7 @@
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+websockets==17.4
+opencv-python==4.11.0.86
+mediapipe==0.10.21
+pyautogui==0.9.54
+numpy==1.26.4
