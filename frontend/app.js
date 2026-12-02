@@ -1,5 +1,5 @@
 (() => {
-  const MODES = ["AUTO", "FINGER_ONLY", "HEAD_ONLY", "PAUSED"];
+  const MODES = ["AUTO", "FINGER_ONLY", "HEAD_ONLY", "EYE_ONLY", "PAUSED"];
 
   const videoFeed = document.getElementById("videoFeed");
   const boundingBoxOverlay = document.getElementById("boundingBoxOverlay");
@@ -11,6 +11,7 @@
   const wsStatus = document.getElementById("wsStatus");
   const wsDot = document.getElementById("wsDot");
   const clickToast = document.getElementById("clickToast");
+  const clickToastText = document.getElementById("clickToastText");
 
   const smoothingSlider = document.getElementById("smoothingSlider");
   const smoothingVal = document.getElementById("smoothingVal");
@@ -22,6 +23,10 @@
   const cursorToggleBtn = document.getElementById("cursorToggleBtn");
   const cursorToggleState = document.getElementById("cursorToggleState");
   const stopServerBtn = document.getElementById("stopServerBtn");
+  const helpBtn = document.getElementById("helpBtn");
+  const helpModal = document.getElementById("helpModal");
+  const closeHelpBtn = document.getElementById("closeHelpBtn");
+  const gotItHelpBtn = document.getElementById("gotItHelpBtn");
   const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
 
   let ws = null;
@@ -41,47 +46,53 @@
     modeLabel.textContent = `MODE: ${activeMode}`;
     modeButtons.forEach((btn) => {
       const isSelected = btn.dataset.mode === activeMode;
-      btn.classList.toggle("bg-sky-600", isSelected);
-      btn.classList.toggle("border-sky-400", isSelected);
-      btn.classList.toggle("text-white", isSelected);
-      btn.classList.toggle("bg-slate-800", !isSelected);
-      btn.classList.toggle("border-slate-700", !isSelected);
+      btn.classList.toggle("bg-m3-primaryContainer", isSelected);
+      btn.classList.toggle("text-m3-onPrimaryContainer", isSelected);
+      btn.classList.toggle("border-m3-primary", isSelected);
+      btn.classList.toggle("bg-m3-containerHigh", !isSelected);
+      btn.classList.toggle("border-m3-outline/60", !isSelected);
+      btn.classList.toggle("text-m3-onSurface", !isSelected);
     });
   }
 
   function updateCursorToggle(enabled) {
     cursorEnabled = enabled;
     cursorToggleState.textContent = enabled ? "ON" : "OFF";
-    cursorToggleBtn.classList.toggle("bg-emerald-600", enabled);
-    cursorToggleBtn.classList.toggle("hover:bg-emerald-500", enabled);
-    cursorToggleBtn.classList.toggle("bg-rose-600", !enabled);
-    cursorToggleBtn.classList.toggle("hover:bg-rose-500", !enabled);
+    cursorToggleBtn.classList.toggle("bg-m3-secondaryContainer", enabled);
+    cursorToggleBtn.classList.toggle("text-m3-onSecondaryContainer", enabled);
+    cursorToggleBtn.classList.toggle("bg-m3-containerHigh", !enabled);
+    cursorToggleBtn.classList.toggle("text-m3-onSurfaceVariant", !enabled);
   }
 
   function updateStateBadge(activeSource) {
     stateBadge.textContent = activeSource;
-    stateBadge.className =
-      "px-2.5 py-0.5 rounded-full text-xs font-semibold border ";
+    stateBadge.className = "px-3 py-0.5 rounded-full text-xs font-medium border ";
 
     if (activeSource === "FINGER") {
-      stateBadge.className += "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
-      boundingBoxOverlay.style.borderColor = "rgba(52, 211, 153, 0.85)";
+      stateBadge.className += "bg-m3-secondaryContainer text-m3-onSecondaryContainer border-m3-secondary/40";
+      boundingBoxOverlay.style.borderColor = "rgba(109, 213, 140, 0.9)";
       overlayLabel.textContent = "FINGER BOX";
       overlayLabel.className =
-        "absolute -top-6 left-2 text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-900/90 text-emerald-400 border border-emerald-500/40";
+        "absolute -top-7 left-2.5 text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-m3-surface/95 text-m3-secondary border border-m3-secondary/40 shadow";
     } else if (activeSource === "HEAD") {
-      stateBadge.className += "bg-sky-500/20 text-sky-300 border-sky-500/40";
-      boundingBoxOverlay.style.borderColor = "rgba(56, 189, 248, 0.85)";
+      stateBadge.className += "bg-m3-primaryContainer text-m3-onPrimaryContainer border-m3-primary/40";
+      boundingBoxOverlay.style.borderColor = "rgba(168, 199, 250, 0.9)";
       overlayLabel.textContent = "HEAD BOX";
       overlayLabel.className =
-        "absolute -top-6 left-2 text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-900/90 text-sky-400 border border-sky-500/40";
+        "absolute -top-7 left-2.5 text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-m3-surface/95 text-m3-primary border border-m3-primary/40 shadow";
+    } else if (activeSource === "EYE") {
+      stateBadge.className += "bg-purple-500/20 text-purple-200 border-purple-400/40";
+      boundingBoxOverlay.style.borderColor = "rgba(216, 180, 254, 0.9)";
+      overlayLabel.textContent = "EYE BOX";
+      overlayLabel.className =
+        "absolute -top-7 left-2.5 text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-m3-surface/95 text-purple-300 border border-purple-400/40 shadow";
     } else if (activeSource === "PAUSED") {
-      stateBadge.className += "bg-amber-500/20 text-amber-300 border-amber-500/40";
-      boundingBoxOverlay.style.borderColor = "rgba(148, 163, 184, 0.5)";
+      stateBadge.className += "bg-amber-500/20 text-amber-200 border-amber-400/40";
+      boundingBoxOverlay.style.borderColor = "rgba(196, 198, 208, 0.45)";
       overlayLabel.textContent = "PAUSED";
     } else {
-      stateBadge.className += "bg-slate-800 text-slate-300 border-slate-700";
-      boundingBoxOverlay.style.borderColor = "rgba(148, 163, 184, 0.5)";
+      stateBadge.className += "bg-m3-containerHigh text-m3-onSurfaceVariant border-m3-outline/50";
+      boundingBoxOverlay.style.borderColor = "rgba(196, 198, 208, 0.45)";
       overlayLabel.textContent = "ACTIVE BOX";
     }
   }
@@ -89,8 +100,15 @@
   function updateOverlayBox(marginPx, frameW, frameH, activeSource) {
     const w = frameW || 640;
     const h = frameH || 480;
-    const mx = activeSource === "HEAD" ? Math.min(marginPx * 1.4, w / 2 - 20) : Math.min(marginPx, w / 2 - 20);
-    const my = activeSource === "HEAD" ? Math.min(marginPx * 1.1, h / 2 - 20) : Math.min(marginPx, h / 2 - 20);
+    let mx = Math.min(marginPx, w / 2 - 20);
+    let my = Math.min(marginPx, h / 2 - 20);
+    if (activeSource === "HEAD") {
+      mx = Math.min(marginPx * 1.4, w / 2 - 20);
+      my = Math.min(marginPx * 1.1, h / 2 - 20);
+    } else if (activeSource === "EYE") {
+      mx = Math.min(marginPx * 1.5, w / 2 - 20);
+      my = Math.min(marginPx * 1.3, h / 2 - 20);
+    }
 
     const pctX = (mx / w) * 100;
     const pctY = (my / h) * 100;
@@ -102,18 +120,18 @@
 
   function flashClick(clickEvent) {
     if (!clickEvent) return;
-    clickToast.textContent = clickEvent === "LEFT_CLICK" ? "LEFT CLICK!" : "RIGHT CLICK!";
+    clickToastText.textContent = clickEvent === "LEFT_CLICK" ? "LEFT CLICK!" : "RIGHT CLICK!";
     clickToast.className =
-      "px-3 py-1.5 rounded-lg font-semibold text-xs uppercase tracking-wider transition-all duration-150 " +
+      "h-8 px-3 rounded-lg font-medium uppercase tracking-wider flex items-center gap-1.5 transition-all duration-150 scale-105 " +
       (clickEvent === "LEFT_CLICK"
-        ? "bg-emerald-500 text-slate-950 border border-emerald-300 scale-105"
-        : "bg-amber-500 text-slate-950 border border-amber-300 scale-105");
+        ? "bg-m3-secondary text-m3-bg border border-m3-secondary"
+        : "bg-m3-primary text-m3-onPrimary border border-m3-primary");
 
     clearTimeout(toastTimeout);
     toastTimeout = setTimeout(() => {
-      clickToast.textContent = "No Click";
+      clickToastText.textContent = "No Click";
       clickToast.className =
-        "px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 font-semibold text-xs uppercase tracking-wider transition-all duration-150";
+        "h-8 px-3 rounded-lg bg-m3-containerHigh border border-m3-outline/50 text-m3-onSurfaceVariant font-medium uppercase tracking-wider flex items-center gap-1.5 transition-all duration-150";
     }, 650);
   }
 
@@ -124,20 +142,20 @@
 
     ws.onopen = () => {
       wsStatus.textContent = "Connected";
-      wsStatus.className = "font-medium text-emerald-400";
-      wsDot.className = "w-3 h-3 rounded-full bg-emerald-400 animate-pulse";
+      wsStatus.className = "font-medium text-m3-secondary";
+      wsDot.className = "w-2.5 h-2.5 rounded-full bg-m3-secondary animate-pulse";
     };
 
     ws.onclose = () => {
       if (stoppedByUser) {
         wsStatus.textContent = "Stopped";
-        wsStatus.className = "font-medium text-slate-400";
-        wsDot.className = "w-3 h-3 rounded-full bg-slate-500";
+        wsStatus.className = "font-medium text-m3-onSurfaceVariant";
+        wsDot.className = "w-2.5 h-2.5 rounded-full bg-m3-outline";
         return;
       }
       wsStatus.textContent = "Reconnecting...";
-      wsStatus.className = "font-medium text-rose-400";
-      wsDot.className = "w-3 h-3 rounded-full bg-rose-500";
+      wsStatus.className = "font-medium text-m3-error";
+      wsDot.className = "w-2.5 h-2.5 rounded-full bg-m3-error";
       setTimeout(connectWebSocket, 1500);
     };
 
@@ -170,7 +188,15 @@
     };
   }
 
-  // Slider listeners
+  function stopApplication() {
+    stoppedByUser = true;
+    sendConfig({ action: "stop" });
+    updateStateBadge("PAUSED");
+    wsStatus.textContent = "Stopped";
+    wsStatus.className = "font-medium text-m3-onSurfaceVariant";
+    wsDot.className = "w-2.5 h-2.5 rounded-full bg-m3-outline";
+  }
+
   smoothingSlider.addEventListener("input", (e) => {
     const val = Number(e.target.value);
     smoothingVal.textContent = String(val);
@@ -189,43 +215,54 @@
     sendConfig({ pinch_threshold: val });
   });
 
-  // Mode buttons
   modeButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
       sendConfig({ mode: btn.dataset.mode });
     });
   });
 
-  function stopApplication() {
-    stoppedByUser = true;
-    sendConfig({ action: "stop" });
-    updateStateBadge("PAUSED");
-    wsStatus.textContent = "Stopped";
-    wsStatus.className = "font-medium text-slate-400";
-    wsDot.className = "w-3 h-3 rounded-full bg-slate-500";
-  }
-
-  // Cursor toggle button
   cursorToggleBtn.addEventListener("click", () => {
     sendConfig({ cursor_enabled: !cursorEnabled });
   });
 
-  // Stop app button
   stopServerBtn.addEventListener("click", stopApplication);
 
-  // Keyboard shortcuts
+  function openHelp() {
+    helpModal.classList.remove("hidden");
+  }
+
+  function closeHelp() {
+    helpModal.classList.add("hidden");
+  }
+
+  helpBtn.addEventListener("click", openHelp);
+  closeHelpBtn.addEventListener("click", closeHelp);
+  gotItHelpBtn.addEventListener("click", closeHelp);
+  helpModal.addEventListener("click", (e) => {
+    if (e.target === helpModal) closeHelp();
+  });
+
   window.addEventListener("keydown", (e) => {
     if (e.target.tagName === "INPUT") return;
+    if (!helpModal.classList.contains("hidden")) {
+      if (e.key === "Escape" || e.key.toLowerCase() === "h" || e.key === "?") {
+        closeHelp();
+      }
+      return;
+    }
     if (e.key === "1") sendConfig({ mode: "AUTO" });
     else if (e.key === "2") sendConfig({ mode: "FINGER_ONLY" });
     else if (e.key === "3") sendConfig({ mode: "HEAD_ONLY" });
-    else if (e.key === "4") sendConfig({ mode: "PAUSED" });
+    else if (e.key === "4") sendConfig({ mode: "EYE_ONLY" });
+    else if (e.key === "5") sendConfig({ mode: "PAUSED" });
     else if (e.key.toLowerCase() === "m") {
       const nextIdx = (MODES.indexOf(currentMode) + 1) % MODES.length;
       sendConfig({ mode: MODES[nextIdx] });
     } else if (e.code === "Space") {
       e.preventDefault();
       sendConfig({ cursor_enabled: !cursorEnabled });
+    } else if (e.key.toLowerCase() === "h" || e.key === "?") {
+      openHelp();
     } else if (e.key.toLowerCase() === "q" || e.key === "Escape") {
       stopApplication();
     }

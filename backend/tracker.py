@@ -24,7 +24,7 @@ import pyautogui
 pyautogui.FAILSAFE = False
 pyautogui.PAUSE = 0
 
-VALID_MODES = ("AUTO", "FINGER_ONLY", "HEAD_ONLY", "PAUSED")
+VALID_MODES = ("AUTO", "FINGER_ONLY", "HEAD_ONLY", "EYE_ONLY", "PAUSED")
 
 
 @dataclass
@@ -35,7 +35,8 @@ class TrackerConfig:
     box_margin: int = 50        # 10px to 200px active control margin (smaller = larger box)
     pinch_threshold: int = 30   # 15px to 60px distance between index (8) & thumb (4)
     mouth_threshold: float = 0.035  # Normalized vertical lip distance (13 vs 14)
-    mode: str = "AUTO"          # AUTO | FINGER_ONLY | HEAD_ONLY | PAUSED
+    blink_threshold: float = 0.19   # Eye Aspect Ratio threshold for deliberate blink click
+    mode: str = "AUTO"          # AUTO | FINGER_ONLY | HEAD_ONLY | EYE_ONLY | PAUSED
     cursor_enabled: bool = True
 
 
@@ -66,6 +67,7 @@ class VirtualMouseTracker:
         self._prev_y: float | None = None
         self._left_cooldown = 0
         self._right_cooldown = 0
+        self._blink_frames = 0
         self._hotkey_p_down = False
         self._hotkey_q_down = False
 
@@ -250,6 +252,7 @@ class VirtualMouseTracker:
 
                 use_finger = False
                 use_head = False
+                use_eye = False
 
                 if cfg.mode == "PAUSED":
                     active_source = "PAUSED"
@@ -268,6 +271,10 @@ class VirtualMouseTracker:
                     if has_face:
                         use_head = True
                         active_source = "HEAD"
+                elif cfg.mode == "EYE_ONLY":
+                    if has_face and len(results.face_landmarks.landmark) > 473:
+                        use_eye = True
+                        active_source = "EYE"
 
                 if use_finger and results is not None:
                     x_min = min(cfg.box_margin, fw // 2 - 20)
@@ -328,6 +335,56 @@ class VirtualMouseTracker:
                             pyautogui.click(button="right")
                         self._right_cooldown = 20
                         click_event = "RIGHT_CLICK"
+
+                elif use_eye and results is not None:
+                    eye_margin_x = min(int(cfg.box_margin * 1.5), fw // 2 - 20)
+                    eye_margin_y = min(int(cfg.box_margin * 1.3), fh // 2 - 20)
+                    x_min, y_min = eye_margin_x, eye_margin_y
+                    x_max, y_max = fw - x_min, fh - y_min
+
+                    face_lms = results.face_landmarks.landmark
+                    r_iris = face_lms[468]
+                    l_iris = face_lms[473]
+
+                    rx, ry = int(r_iris.x * fw), int(r_iris.y * fh)
+                    lx, ly = int(l_iris.x * fw), int(l_iris.y * fh)
+                    ex, ey = (rx + lx) // 2, (ry + ly) // 2
+
+                    cv2.circle(frame, (rx, ry), 5, (255, 188, 208), -1, cv2.LINE_AA)
+                    cv2.circle(frame, (lx, ly), 5, (255, 188, 208), -1, cv2.LINE_AA)
+                    cv2.circle(frame, (ex, ey), 4, (0, 255, 255), -1, cv2.LINE_AA)
+
+                    sx, sy = self._move_cursor_px(
+                        ex, ey, x_min, y_min, x_max, y_max, cfg.smoothing, cfg.cursor_enabled
+                    )
+                    coords = {"landmark_x": ex, "landmark_y": ey, "screen_x": sx, "screen_y": sy}
+
+                    left_ear = abs(face_lms[386].y - face_lms[374].y) / max(
+                        1e-5, abs(face_lms[263].x - face_lms[362].x)
+                    )
+                    right_ear = abs(face_lms[159].y - face_lms[145].y) / max(
+                        1e-5, abs(face_lms[133].x - face_lms[33].x)
+                    )
+                    avg_ear = (left_ear + right_ear) * 0.5
+
+                    if avg_ear < cfg.blink_threshold:
+                        self._blink_frames += 1
+                        if self._blink_frames == 2 and self._left_cooldown == 0:
+                            if cfg.cursor_enabled:
+                                pyautogui.click(button="left")
+                            self._left_cooldown = 18
+                            click_event = "LEFT_CLICK"
+                    else:
+                        self._blink_frames = 0
+
+                    mouth_open = abs(face_lms[14].y - face_lms[13].y)
+                    if mouth_open > cfg.mouth_threshold and self._right_cooldown == 0:
+                        if cfg.cursor_enabled:
+                            pyautogui.click(button="right")
+                        self._right_cooldown = 20
+                        click_event = "RIGHT_CLICK"
+                else:
+                    self._blink_frames = 0
 
                 ok, buffer = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 75])
                 frame_b64 = base64.b64encode(buffer).decode("ascii") if ok else ""

@@ -3,64 +3,166 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Virtual Mouse — Control Dashboard</title>
+  <title>AI Virtual Mouse — Material 3 Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@500&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&display=swap"
+    rel="stylesheet"
+  />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ["Roboto", "system-ui", "sans-serif"],
+            mono: ["Roboto Mono", "monospace"],
+          },
+          colors: {
+            m3: {
+              bg: "#111318",
+              surface: "#191C20",
+              container: "#1E2128",
+              containerHigh: "#282B33",
+              outline: "#44474E",
+              primary: "#A8C7FA",
+              onPrimary: "#062E6F",
+              primaryContainer: "#0842A0",
+              onPrimaryContainer: "#D3E3FD",
+              secondary: "#6DD58C",
+              secondaryContainer: "#0F5223",
+              onSecondaryContainer: "#C4EED0",
+              error: "#FFB4AB",
+              errorContainer: "#93000A",
+              onErrorContainer: "#FFDAD6",
+              onSurface: "#E2E2E6",
+              onSurfaceVariant: "#C4C6D0",
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    .material-symbols-rounded {
+      font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24;
+      user-select: none;
+    }
+
+    /* Material Design 3 Slider */
+    input[type="range"].m3-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: #363942;
+      outline: none;
+    }
+    input[type="range"].m3-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: #a8c7fa;
+      border: 3px solid #111318;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    input[type="range"].m3-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      box-shadow: 0 0 0 6px rgba(168, 199, 250, 0.16);
+    }
+    input[type="range"].m3-slider::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: #a8c7fa;
+      border: 3px solid #111318;
+      cursor: pointer;
+    }
+  </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased">
-  <!-- Header & Telemetry Bar -->
-  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur px-6 py-4">
+<body class="bg-m3-bg text-m3-onSurface min-h-screen flex flex-col font-sans antialiased">
+  <!-- Material 3 Top App Bar -->
+  <header class="bg-m3-surface border-b border-m3-outline/40 px-6 py-3.5 sticky top-0 z-20">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <div class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse" id="wsDot"></div>
+      <div class="flex items-center gap-3.5">
+        <div class="w-10 h-10 rounded-2xl bg-m3-primaryContainer text-m3-onPrimaryContainer flex items-center justify-center shadow-sm">
+          <span class="material-symbols-rounded text-[22px]">mouse</span>
+        </div>
         <div>
-          <h1 class="text-lg font-semibold tracking-tight text-white">AI Virtual Mouse</h1>
-          <p class="text-xs text-slate-400">MediaPipe Holistic + FastAPI WebSocket Controller</p>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-medium tracking-tight text-m3-onSurface">AI Virtual Mouse</h1>
+            <span class="w-2.5 h-2.5 rounded-full bg-m3-secondary animate-pulse" id="wsDot"></span>
+          </div>
+          <p class="text-xs text-m3-onSurfaceVariant">MediaPipe Holistic &bull; Material 3 Control Surface</p>
         </div>
       </div>
 
-      <!-- Telemetry Bar -->
-      <div class="flex flex-wrap items-center gap-3 text-sm">
-        <div class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 flex items-center gap-2">
-          <span class="text-slate-400 text-xs uppercase">FPS</span>
-          <span id="fpsValue" class="font-mono font-semibold text-emerald-400">0.0</span>
+      <!-- M3 Telemetry Chips -->
+      <div class="flex flex-wrap items-center gap-2.5 text-xs">
+        <div class="h-8 px-3 rounded-lg bg-m3-containerHigh border border-m3-outline/50 flex items-center gap-1.5">
+          <span class="material-symbols-rounded text-[16px] text-m3-secondary">speed</span>
+          <span class="text-m3-onSurfaceVariant">FPS</span>
+          <span id="fpsValue" class="font-mono font-medium text-m3-secondary">0.0</span>
         </div>
 
-        <div class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 flex items-center gap-2">
-          <span class="text-slate-400 text-xs uppercase">Landmark</span>
-          <span id="coordsValue" class="font-mono text-sky-400">—</span>
+        <div class="h-8 px-3 rounded-lg bg-m3-containerHigh border border-m3-outline/50 flex items-center gap-1.5">
+          <span class="material-symbols-rounded text-[16px] text-m3-primary">my_location</span>
+          <span id="coordsValue" class="font-mono text-m3-primary">—</span>
         </div>
 
-        <div class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 flex items-center gap-2">
-          <span class="text-slate-400 text-xs uppercase">WS</span>
-          <span id="wsStatus" class="font-medium text-amber-400">Connecting...</span>
+        <div class="h-8 px-3 rounded-lg bg-m3-containerHigh border border-m3-outline/50 flex items-center gap-1.5">
+          <span class="material-symbols-rounded text-[16px] text-m3-onSurfaceVariant">hub</span>
+          <span id="wsStatus" class="font-medium text-amber-300">Connecting...</span>
         </div>
 
-        <!-- Click Event Flash Badge -->
         <div
           id="clickToast"
-          class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 font-semibold text-xs uppercase tracking-wider transition-all duration-150"
+          class="h-8 px-3 rounded-lg bg-m3-containerHigh border border-m3-outline/50 text-m3-onSurfaceVariant font-medium uppercase tracking-wider flex items-center gap-1.5 transition-all duration-150"
         >
-          No Click
+          <span class="material-symbols-rounded text-[16px]">ads_click</span>
+          <span id="clickToastText">No Click</span>
         </div>
+
+        <button
+          id="helpBtn"
+          type="button"
+          title="How to use (H / ?)"
+          class="h-8 px-3 rounded-full bg-m3-primaryContainer text-m3-onPrimaryContainer hover:brightness-110 transition flex items-center gap-1.5 font-medium"
+        >
+          <span class="material-symbols-rounded text-[16px]">help</span>
+          <span>Help</span>
+        </button>
       </div>
     </div>
   </header>
 
-  <!-- Main Content -->
-  <main class="flex-1 max-w-7xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
-    <!-- Left / Center: Live Camera Viewport -->
-    <section class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3 shadow-xl">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Live Camera Viewport</span>
-          <span id="stateBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Left: M3 Elevated Camera Card -->
+    <section class="lg:col-span-8 bg-m3-container border border-m3-outline/40 rounded-[28px] p-5 flex flex-col gap-4 shadow-lg">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="material-symbols-rounded text-m3-primary">videocam</span>
+          <span class="text-sm font-medium text-m3-onSurface">Live Camera Viewport</span>
+          <span
+            id="stateBadge"
+            class="px-3 py-0.5 rounded-full text-xs font-medium bg-m3-containerHigh text-m3-onSurfaceVariant border border-m3-outline/50"
+          >
             IDLE
           </span>
         </div>
-        <span id="modeLabel" class="text-xs font-mono text-slate-400">MODE: AUTO</span>
+        <span id="modeLabel" class="px-3 py-1 rounded-full bg-m3-containerHigh text-xs font-mono text-m3-onSurfaceVariant">
+          MODE: AUTO
+        </span>
       </div>
 
-      <div class="relative w-full aspect-[4/3] bg-slate-950 rounded-xl overflow-hidden border border-slate-800 flex items-center justify-center">
+      <div class="relative w-full aspect-[4/3] bg-black/70 rounded-[20px] overflow-hidden border border-m3-outline/40 flex items-center justify-center">
         <img
           id="videoFeed"
           alt="Live webcam preview"
@@ -70,12 +172,12 @@
         <!-- Interactive Active Bounding Box Overlay -->
         <div
           id="boundingBoxOverlay"
-          class="pointer-events-none absolute border-2 border-emerald-400/80 rounded-lg transition-all duration-100 shadow-[0_0_20px_rgba(16,185,129,0.15)]"
+          class="pointer-events-none absolute border-2 border-m3-secondary/90 rounded-2xl transition-all duration-100 shadow-[0_0_24px_rgba(109,213,140,0.18)]"
           style="left: 7.8%; right: 7.8%; top: 10.4%; bottom: 10.4%;"
         >
           <span
             id="overlayLabel"
-            class="absolute -top-6 left-2 text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-900/90 text-emerald-400 border border-emerald-500/40"
+            class="absolute -top-7 left-2.5 text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-m3-surface/95 text-m3-secondary border border-m3-secondary/40 shadow"
           >
             ACTIVE BOX
           </span>
@@ -83,111 +185,114 @@
       </div>
     </section>
 
-    <!-- Right: Controls & Live Tuning -->
-    <aside class="flex flex-col gap-6">
-      <!-- Quick Action Controls -->
-      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col gap-4 shadow-xl">
+    <!-- Right: M3 Control Cards -->
+    <aside class="lg:col-span-4 flex flex-col gap-6">
+      <!-- Mode & Control Card -->
+      <section class="bg-m3-container border border-m3-outline/40 rounded-[28px] p-5 flex flex-col gap-4 shadow-lg">
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">Mode &amp; Control</h2>
-          <span class="text-[11px] text-slate-500">Keys: 1-4, M, Space, Q/Esc</span>
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-rounded text-m3-primary text-[20px]">tune</span>
+            <h2 class="text-sm font-medium text-m3-onSurface">Mode &amp; Control</h2>
+          </div>
+          <span class="text-[11px] text-m3-onSurfaceVariant">1–5 &bull; M &bull; Space</span>
         </div>
 
-        <div class="grid grid-cols-2 gap-2" id="modeButtons">
-          <button data-mode="AUTO" class="mode-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">
-            1. AUTO
+        <!-- M3 Filter Chip Grid -->
+        <div class="grid grid-cols-2 gap-2.5" id="modeButtons">
+          <button data-mode="AUTO" class="mode-btn h-10 px-3 rounded-xl text-xs font-medium border border-m3-outline/60 bg-m3-containerHigh hover:bg-white/10 transition flex items-center justify-center gap-1.5">
+            <span class="material-symbols-rounded text-[16px]">auto_awesome</span>
+            <span>AUTO</span>
           </button>
-          <button data-mode="FINGER_ONLY" class="mode-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">
-            2. FINGER ONLY
+          <button data-mode="FINGER_ONLY" class="mode-btn h-10 px-3 rounded-xl text-xs font-medium border border-m3-outline/60 bg-m3-containerHigh hover:bg-white/10 transition flex items-center justify-center gap-1.5">
+            <span class="material-symbols-rounded text-[16px]">pan_tool_alt</span>
+            <span>FINGER</span>
           </button>
-          <button data-mode="HEAD_ONLY" class="mode-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">
-            3. HEAD ONLY
+          <button data-mode="HEAD_ONLY" class="mode-btn h-10 px-3 rounded-xl text-xs font-medium border border-m3-outline/60 bg-m3-containerHigh hover:bg-white/10 transition flex items-center justify-center gap-1.5">
+            <span class="material-symbols-rounded text-[16px]">face</span>
+            <span>HEAD</span>
           </button>
-          <button data-mode="PAUSED" class="mode-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">
-            4. PAUSED
+          <button data-mode="EYE_ONLY" class="mode-btn h-10 px-3 rounded-xl text-xs font-medium border border-m3-outline/60 bg-m3-containerHigh hover:bg-white/10 transition flex items-center justify-center gap-1.5">
+            <span class="material-symbols-rounded text-[16px]">visibility</span>
+            <span>EYE</span>
+          </button>
+          <button data-mode="PAUSED" class="mode-btn col-span-2 h-10 px-3 rounded-xl text-xs font-medium border border-m3-outline/60 bg-m3-containerHigh hover:bg-white/10 transition flex items-center justify-center gap-1.5">
+            <span class="material-symbols-rounded text-[16px]">pause_circle</span>
+            <span>PAUSED</span>
           </button>
         </div>
 
+        <!-- M3 Filled Tonal Toggle Button -->
         <button
           id="cursorToggleBtn"
-          class="w-full py-2.5 px-4 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center justify-between"
+          class="w-full h-11 px-4 rounded-full text-sm font-medium bg-m3-secondaryContainer text-m3-onSecondaryContainer hover:brightness-110 transition flex items-center justify-between"
         >
-          <span>OS Cursor Control</span>
-          <span id="cursorToggleState" class="font-mono text-xs px-2 py-0.5 rounded bg-black/25">ON</span>
+          <span class="flex items-center gap-2">
+            <span class="material-symbols-rounded text-[18px]">near_me</span>
+            <span>OS Cursor Control</span>
+          </span>
+          <span id="cursorToggleState" class="font-mono text-xs px-2.5 py-0.5 rounded-full bg-black/30">ON</span>
         </button>
 
+        <!-- M3 Error Pill Button -->
         <button
           id="stopServerBtn"
-          class="w-full py-2.5 px-4 rounded-xl text-sm font-semibold bg-rose-700 hover:bg-rose-600 text-white transition flex items-center justify-between"
+          class="w-full h-11 px-4 rounded-full text-sm font-medium bg-m3-errorContainer text-m3-onErrorContainer hover:brightness-110 transition flex items-center justify-between"
         >
-          <span>Stop App</span>
-          <span class="font-mono text-xs px-2 py-0.5 rounded bg-black/25">Q / Esc / Ctrl+Shift+Q</span>
+          <span class="flex items-center gap-2">
+            <span class="material-symbols-rounded text-[18px]">stop_circle</span>
+            <span>Stop App</span>
+          </span>
+          <span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-black/30">Q / Esc</span>
         </button>
 
-        <p class="text-[11px] text-slate-500 leading-relaxed">
-          Global hotkeys (work anywhere): <span class="text-slate-300 font-mono">Ctrl+Shift+P</span> pause/resume,
-          <span class="text-slate-300 font-mono">Ctrl+Shift+Q</span> stop.
-        </p>
+        <div class="rounded-2xl bg-m3-containerHigh/70 border border-m3-outline/30 px-3.5 py-2.5 text-[11px] text-m3-onSurfaceVariant leading-relaxed">
+          Global hotkeys (work anywhere):
+          <span class="text-m3-onSurface font-mono">Ctrl+Shift+P</span> pause,
+          <span class="text-m3-onSurface font-mono">Ctrl+Shift+Q</span> stop.
+        </div>
       </section>
 
-      <!-- Live Tuning Sliders -->
-      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col gap-5 shadow-xl">
-        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">Live Tuning</h2>
+      <!-- Live Tuning Card -->
+      <section class="bg-m3-container border border-m3-outline/40 rounded-[28px] p-5 flex flex-col gap-5 shadow-lg">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-rounded text-m3-primary text-[20px]">sliders</span>
+          <h2 class="text-sm font-medium text-m3-onSurface">Live Tuning</h2>
+        </div>
 
         <!-- Cursor Smoothing -->
-        <div class="flex flex-col gap-1.5">
-          <div class="flex justify-between text-xs">
-            <label for="smoothingSlider" class="text-slate-300 font-medium">Cursor Smoothing</label>
-            <span id="smoothingVal" class="font-mono text-sky-400">5</span>
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between text-xs">
+            <label for="smoothingSlider" class="text-m3-onSurface font-medium">Cursor Smoothing</label>
+            <span id="smoothingVal" class="font-mono px-2 py-0.5 rounded-md bg-m3-containerHigh text-m3-primary">5</span>
           </div>
-          <input
-            id="smoothingSlider"
-            type="range"
-            min="1"
-            max="15"
-            value="5"
-            class="w-full accent-sky-400 cursor-pointer"
-          />
-          <div class="flex justify-between text-[10px] text-slate-500">
+          <input id="smoothingSlider" type="range" min="1" max="15" value="5" class="w-full m3-slider" />
+          <div class="flex justify-between text-[11px] text-m3-onSurfaceVariant">
             <span>1 (Fast)</span>
             <span>15 (Smooth)</span>
           </div>
         </div>
 
         <!-- Active Box Margin -->
-        <div class="flex flex-col gap-1.5">
-          <div class="flex justify-between text-xs">
-            <label for="marginSlider" class="text-slate-300 font-medium">Active Box Margin</label>
-            <span id="marginVal" class="font-mono text-emerald-400">50px</span>
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between text-xs">
+            <label for="marginSlider" class="text-m3-onSurface font-medium">Active Box Margin</label>
+            <span id="marginVal" class="font-mono px-2 py-0.5 rounded-md bg-m3-containerHigh text-m3-secondary">50px</span>
           </div>
-          <input
-            id="marginSlider"
-            type="range"
-            min="10"
-            max="200"
-            value="50"
-            class="w-full accent-emerald-400 cursor-pointer"
-          />
-          <div class="flex justify-between text-[10px] text-slate-500">
+          <input id="marginSlider" type="range" min="10" max="200" value="50" class="w-full m3-slider" />
+          <div class="flex justify-between text-[11px] text-m3-onSurfaceVariant">
             <span>10px (Largest)</span>
             <span>200px (Smallest)</span>
           </div>
         </div>
 
         <!-- Pinch Click Threshold -->
-        <div class="flex flex-col gap-1.5">
-          <div class="flex justify-between text-xs">
-            <label for="pinchSlider" class="text-slate-300 font-medium">Pinch Click Threshold</label>
-            <span id="pinchVal" class="font-mono text-amber-400">30px</span>
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between text-xs">
+            <label for="pinchSlider" class="text-m3-onSurface font-medium">Pinch Click Threshold</label>
+            <span id="pinchVal" class="font-mono px-2 py-0.5 rounded-md bg-m3-containerHigh text-amber-300">30px</span>
           </div>
-          <input
-            id="pinchSlider"
-            type="range"
-            min="15"
-            max="60"
-            value="30"
-            class="w-full accent-amber-400 cursor-pointer"
-          />
-          <div class="flex justify-between text-[10px] text-slate-500">
+          <input id="pinchSlider" type="range" min="15" max="60" value="30" class="w-full m3-slider" />
+          <div class="flex justify-between text-[11px] text-m3-onSurfaceVariant">
             <span>15px (Strict)</span>
             <span>60px (Sensitive)</span>
           </div>
@@ -195,6 +300,101 @@
       </section>
     </aside>
   </main>
+
+  <!-- Material 3 Help Dialog -->
+  <div
+    id="helpModal"
+    class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="helpModalTitle"
+  >
+    <div class="bg-m3-container border border-m3-outline/50 rounded-[28px] max-w-2xl w-full p-6 shadow-2xl flex flex-col gap-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-m3-primaryContainer text-m3-onPrimaryContainer flex items-center justify-center">
+            <span class="material-symbols-rounded">help</span>
+          </div>
+          <div>
+            <h2 id="helpModalTitle" class="text-lg font-medium text-m3-onSurface">How to Use AI Virtual Mouse</h2>
+            <p class="text-xs text-m3-onSurfaceVariant">Gestures, modes, and keyboard shortcuts</p>
+          </div>
+        </div>
+        <button
+          id="closeHelpBtn"
+          type="button"
+          class="w-9 h-9 rounded-full bg-m3-containerHigh hover:bg-white/10 text-m3-onSurface flex items-center justify-center transition"
+          aria-label="Close help"
+        >
+          <span class="material-symbols-rounded text-[20px]">close</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <!-- Finger Actions -->
+        <div class="rounded-2xl bg-m3-containerHigh/80 border border-m3-outline/40 p-4 flex flex-col gap-2">
+          <div class="flex items-center gap-2 text-m3-secondary font-medium text-sm">
+            <span class="material-symbols-rounded text-[18px]">pan_tool_alt</span>
+            <span>Finger Mode (Priority 1)</span>
+          </div>
+          <ul class="text-xs text-m3-onSurfaceVariant space-y-1.5 leading-relaxed">
+            <li><strong class="text-m3-onSurface">Move Cursor:</strong> Point your right index finger inside the green active box.</li>
+            <li><strong class="text-m3-onSurface">Left Click:</strong> Pinch your index finger tip and thumb tip together.</li>
+          </ul>
+        </div>
+
+        <!-- Head Actions -->
+        <div class="rounded-2xl bg-m3-containerHigh/80 border border-m3-outline/40 p-4 flex flex-col gap-2">
+          <div class="flex items-center gap-2 text-m3-primary font-medium text-sm">
+            <span class="material-symbols-rounded text-[18px]">face</span>
+            <span>Head Mode (Auto Fallback)</span>
+          </div>
+          <ul class="text-xs text-m3-onSurfaceVariant space-y-1.5 leading-relaxed">
+            <li><strong class="text-m3-onSurface">Move Cursor:</strong> Move your head/nose gently inside the blue box when your hand is out of frame.</li>
+            <li><strong class="text-m3-onSurface">Right Click:</strong> Open your mouth wide to trigger a right click.</li>
+          </ul>
+        </div>
+
+        <!-- Eye Actions -->
+        <div class="sm:col-span-2 rounded-2xl bg-m3-containerHigh/80 border border-m3-outline/40 p-4 flex flex-col gap-2">
+          <div class="flex items-center gap-2 text-purple-300 font-medium text-sm">
+            <span class="material-symbols-rounded text-[18px]">visibility</span>
+            <span>Eye Mode (Iris Tracking)</span>
+          </div>
+          <ul class="text-xs text-m3-onSurfaceVariant space-y-1.5 leading-relaxed">
+            <li><strong class="text-m3-onSurface">Move Cursor:</strong> Tracks your iris center inside the purple active box.</li>
+            <li><strong class="text-m3-onSurface">Left Click / Right Click:</strong> Deliberate blink for Left Click; open mouth wide for Right Click.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Shortcuts -->
+      <div class="rounded-2xl bg-m3-containerHigh/80 border border-m3-outline/40 p-4 flex flex-col gap-2.5">
+        <div class="flex items-center gap-2 text-m3-onSurface font-medium text-sm">
+          <span class="material-symbols-rounded text-[18px] text-m3-primary">keyboard</span>
+          <span>Shortcuts &amp; Global Hotkeys</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-m3-onSurfaceVariant">
+          <div><span class="font-mono text-m3-onSurface">1 – 5 / M</span> : Switch or cycle modes</div>
+          <div><span class="font-mono text-m3-onSurface">Space</span> : Pause / resume cursor</div>
+          <div><span class="font-mono text-m3-onSurface">H / ?</span> : Open this help guide</div>
+          <div><span class="font-mono text-m3-onSurface">Q</span> : Stop server &amp; tracker</div>
+          <div><span class="font-mono text-m3-onSurface">Ctrl+Shift+P</span> : Global pause/resume</div>
+          <div><span class="font-mono text-m3-onSurface">Ctrl+Shift+Q</span> : Global stop app</div>
+        </div>
+      </div>
+
+      <div class="flex justify-end">
+        <button
+          id="gotItHelpBtn"
+          type="button"
+          class="h-10 px-6 rounded-full bg-m3-primary text-m3-onPrimary font-medium text-sm hover:brightness-110 transition"
+        >
+          Got it
+        </button>
+      </div>
+    </div>
+  </div>
 
   <script src="/static/app.js"></script>
 </body>
