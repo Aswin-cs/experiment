@@ -32,7 +32,7 @@ class TrackerConfig:
     """Live-tunable parameters controllable from the WebSocket UI."""
 
     smoothing: int = 5          # 1 (raw/fast) to 15 (very smooth)
-    box_margin: int = 100       # 40px to 200px active control margin
+    box_margin: int = 50        # 10px to 200px active control margin (smaller = larger box)
     pinch_threshold: int = 30   # 15px to 60px distance between index (8) & thumb (4)
     mouth_threshold: float = 0.035  # Normalized vertical lip distance (13 vs 14)
     mode: str = "AUTO"          # AUTO | FINGER_ONLY | HEAD_ONLY | PAUSED
@@ -104,7 +104,7 @@ class VirtualMouseTracker:
             if "smoothing" in updates:
                 self._config.smoothing = int(np.clip(int(updates["smoothing"]), 1, 15))
             if "box_margin" in updates:
-                self._config.box_margin = int(np.clip(int(updates["box_margin"]), 40, 200))
+                self._config.box_margin = int(np.clip(int(updates["box_margin"]), 10, 200))
             if "pinch_threshold" in updates:
                 self._config.pinch_threshold = int(np.clip(int(updates["pinch_threshold"]), 15, 60))
             if "mode" in updates and updates["mode"] in VALID_MODES:

@@ -15,17 +15,17 @@ REFINE_FACE_LANDMARKS = True
 SMOOTHING_FACTOR = 0.25
 
 # Active control bounding boxes (normalized frame coordinates: 0.0 to 1.0)
-# Finger tracking uses a comfortable inner box so edges of the screen are easy to reach
-FINGER_BOX_X_MIN = 0.15
-FINGER_BOX_X_MAX = 0.85
-FINGER_BOX_Y_MIN = 0.15
-FINGER_BOX_Y_MAX = 0.80
+# Finger tracking uses a wide inner box so edges of the screen are easy to reach
+FINGER_BOX_X_MIN = 0.08
+FINGER_BOX_X_MAX = 0.92
+FINGER_BOX_Y_MIN = 0.08
+FINGER_BOX_Y_MAX = 0.90
 
 # Head tracking uses a tighter central box for comfortable neck movement
-HEAD_BOX_X_MIN = 0.35
-HEAD_BOX_X_MAX = 0.65
-HEAD_BOX_Y_MIN = 0.35
-HEAD_BOX_Y_MAX = 0.65
+HEAD_BOX_X_MIN = 0.25
+HEAD_BOX_X_MAX = 0.75
+HEAD_BOX_Y_MIN = 0.25
+HEAD_BOX_Y_MAX = 0.75
 
 # Gesture thresholds (normalized landmark distances)
 PINCH_THRESHOLD = 0.045          # Distance between Index Tip (8) and Thumb Tip (4)

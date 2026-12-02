@@ -71,7 +71,7 @@
         <div
           id="boundingBoxOverlay"
           class="pointer-events-none absolute border-2 border-emerald-400/80 rounded-lg transition-all duration-100 shadow-[0_0_20px_rgba(16,185,129,0.15)]"
-          style="left: 15%; right: 15%; top: 20%; bottom: 20%;"
+          style="left: 7.8%; right: 7.8%; top: 10.4%; bottom: 10.4%;"
         >
           <span
             id="overlayLabel"
@@ -157,19 +157,19 @@
         <div class="flex flex-col gap-1.5">
           <div class="flex justify-between text-xs">
             <label for="marginSlider" class="text-slate-300 font-medium">Active Box Margin</label>
-            <span id="marginVal" class="font-mono text-emerald-400">100px</span>
+            <span id="marginVal" class="font-mono text-emerald-400">50px</span>
           </div>
           <input
             id="marginSlider"
             type="range"
-            min="40"
+            min="10"
             max="200"
-            value="100"
+            value="50"
             class="w-full accent-emerald-400 cursor-pointer"
           />
           <div class="flex justify-between text-[10px] text-slate-500">
-            <span>40px (Wide)</span>
-            <span>200px (Tight)</span>
+            <span>10px (Largest)</span>
+            <span>200px (Smallest)</span>
           </div>
         </div>
 
