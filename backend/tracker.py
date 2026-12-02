@@ -39,6 +39,7 @@ class TrackerConfig:
     mode: str = "AUTO"          # AUTO | FINGER_ONLY | HEAD_ONLY | EYE_ONLY | PAUSED
     cursor_enabled: bool = True
     sound_enabled: bool = True
+    person_alert_enabled: bool = True
 
 
 class VirtualMouseTracker:
@@ -70,6 +71,8 @@ class VirtualMouseTracker:
         self._right_cooldown = 0
         self._blink_frames = 0
         self._was_eyes_closed = False
+        self._eye_closed_count = 0
+        self._was_extra_person = False
         self._hotkey_p_down = False
         self._hotkey_q_down = False
 
@@ -80,6 +83,8 @@ class VirtualMouseTracker:
             "cursor_enabled": self._config.cursor_enabled,
             "camera_available": False,
             "eyes_closed": False,
+            "eye_closed_count": 0,
+            "extra_person_detected": False,
             "coords": None,
             "click_event": None,
             "config": asdict(self._config),
@@ -125,7 +130,15 @@ class VirtualMouseTracker:
                 self._config.cursor_enabled = enabled
             if "sound_enabled" in updates:
                 self._config.sound_enabled = bool(updates["sound_enabled"])
+            if "person_alert_enabled" in updates:
+                self._config.person_alert_enabled = bool(updates["person_alert_enabled"])
             return asdict(self._config)
+
+    def reset_eye_closed_count(self) -> None:
+        """Reset the eye-closed counter back to zero."""
+        with self._state_lock:
+            self._eye_closed_count = 0
+            self._latest_payload["eye_closed_count"] = 0
 
     def get_latest_payload(self) -> dict[str, Any]:
         """Return a thread-safe snapshot of the latest frame and telemetry."""
@@ -194,6 +207,22 @@ class VirtualMouseTracker:
 
         threading.Thread(target=_beep, daemon=True).start()
 
+    def _play_extra_person_sound(self) -> None:
+        """Play a distinct two-tone warning sound when another person enters the active box."""
+        if os.name != "nt":
+            return
+
+        def _beep() -> None:
+            try:
+                import winsound
+
+                winsound.Beep(660, 120)
+                winsound.Beep(440, 180)
+            except Exception:
+                pass
+
+        threading.Thread(target=_beep, daemon=True).start()
+
     def _poll_global_hotkeys(self) -> None:
         """Check global Windows hotkeys: Ctrl+Shift+P (toggle cursor) and Ctrl+Shift+Q (stop)."""
         if os.name != "nt":
@@ -225,14 +254,21 @@ class VirtualMouseTracker:
         camera_available = cap.isOpened()
 
         mp_holistic = mp.solutions.holistic
+        mp_face_detection = mp.solutions.face_detection
         prev_time = time.perf_counter()
 
-        with mp_holistic.Holistic(
-            min_detection_confidence=0.6,
-            min_tracking_confidence=0.6,
-            model_complexity=1,
-            refine_face_landmarks=True,
-        ) as holistic:
+        with (
+            mp_holistic.Holistic(
+                min_detection_confidence=0.6,
+                min_tracking_confidence=0.6,
+                model_complexity=1,
+                refine_face_landmarks=True,
+            ) as holistic,
+            mp_face_detection.FaceDetection(
+                model_selection=0,
+                min_detection_confidence=0.6,
+            ) as face_detector,
+        ):
             while self._running:
                 self._poll_global_hotkeys()
                 if not self._running:
@@ -256,10 +292,12 @@ class VirtualMouseTracker:
                         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                         rgb.flags.writeable = False
                         results = holistic.process(rgb)
+                        face_det_results = face_detector.process(rgb) if cfg.person_alert_enabled else None
                         rgb.flags.writeable = True
                 else:
                     frame = self._make_placeholder_frame("No Webcam Detected (Standby)")
                     results = None
+                    face_det_results = None
                     time.sleep(0.05)
 
                 fh, fw = frame.shape[:2]
@@ -267,6 +305,32 @@ class VirtualMouseTracker:
                 click_event: str | None = None
                 coords: dict[str, int] | None = None
                 eyes_closed = False
+                extra_person_detected = False
+
+                if cfg.person_alert_enabled and face_det_results and face_det_results.detections:
+                    box_x_min = min(cfg.box_margin, fw // 2 - 20)
+                    box_y_min = min(cfg.box_margin, fh // 2 - 20)
+                    box_x_max = fw - box_x_min
+                    box_y_max = fh - box_y_min
+                    faces_in_box = []
+                    for det in face_det_results.detections:
+                        bbox = det.location_data.relative_bounding_box
+                        cx = int((bbox.xmin + bbox.width * 0.5) * fw)
+                        cy = int((bbox.ymin + bbox.height * 0.5) * fh)
+                        if box_x_min <= cx <= box_x_max and box_y_min <= cy <= box_y_max:
+                            faces_in_box.append((
+                                int(bbox.xmin * fw),
+                                int(bbox.ymin * fh),
+                                int((bbox.xmin + bbox.width) * fw),
+                                int((bbox.ymin + bbox.height) * fh),
+                            ))
+                    if len(faces_in_box) > 1:
+                        extra_person_detected = True
+                        for x1, y1, x2, y2 in faces_in_box[1:]:
+                            cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 80, 255), 2)
+                        if not self._was_extra_person and cfg.sound_enabled:
+                            self._play_extra_person_sound()
+                self._was_extra_person = extra_person_detected
 
                 has_right_hand = results is not None and results.right_hand_landmarks is not None
                 has_face = results is not None and results.face_landmarks is not None
@@ -390,8 +454,10 @@ class VirtualMouseTracker:
 
                     if avg_ear < cfg.blink_threshold:
                         eyes_closed = True
-                        if not self._was_eyes_closed and cfg.sound_enabled:
-                            self._play_eye_alert_sound()
+                        if not self._was_eyes_closed:
+                            self._eye_closed_count += 1
+                            if cfg.sound_enabled:
+                                self._play_eye_alert_sound()
                         self._blink_frames += 1
                         if self._blink_frames == 2 and self._left_cooldown == 0:
                             if cfg.cursor_enabled:
@@ -428,6 +494,8 @@ class VirtualMouseTracker:
                         "cursor_enabled": cfg.cursor_enabled,
                         "camera_available": camera_available,
                         "eyes_closed": eyes_closed,
+                        "eye_closed_count": self._eye_closed_count,
+                        "extra_person_detected": extra_person_detected,
                         "coords": coords,
                         "click_event": click_event,
                         "config": asdict(cfg),

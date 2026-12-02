@@ -10,7 +10,7 @@ import signal
 from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from backend.tracker import VirtualMouseTracker
@@ -49,6 +49,12 @@ async def index() -> FileResponse:
     return FileResponse(FRONTEND_DIR / "index.html")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon() -> Response:
+    """Return an empty 204 response to prevent 404 logs for /favicon.ico."""
+    return Response(status_code=204)
+
+
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket) -> None:
     """Stream base64 JPEG preview frames + telemetry while receiving live config updates."""
@@ -64,6 +70,9 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                         tracker.stop()
                         request_shutdown()
                         break
+                    if data.get("action") == "reset_eye_count":
+                        tracker.reset_eye_closed_count()
+                        continue
                     tracker.update_config(data)
             except json.JSONDecodeError:
                 continue

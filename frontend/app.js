@@ -27,6 +27,11 @@
   const soundIcon = document.getElementById("soundIcon");
   const soundLabel = document.getElementById("soundLabel");
   const eyeClosedAlert = document.getElementById("eyeClosedAlert");
+  const eyeClosedCount = document.getElementById("eyeClosedCount");
+  const resetEyeCountBtn = document.getElementById("resetEyeCountBtn");
+  const extraPersonAlert = document.getElementById("extraPersonAlert");
+  const personAlertBtn = document.getElementById("personAlertBtn");
+  const personAlertState = document.getElementById("personAlertState");
   const helpBtn = document.getElementById("helpBtn");
   const helpModal = document.getElementById("helpModal");
   const closeHelpBtn = document.getElementById("closeHelpBtn");
@@ -37,12 +42,14 @@
   let currentMode = "AUTO";
   let cursorEnabled = true;
   let soundEnabled = true;
+  let personAlertEnabled = true;
   let wasEyesClosed = false;
+  let wasExtraPerson = false;
   let audioCtx = null;
   let stoppedByUser = false;
   let toastTimeout = null;
   let eyeAlertTimeout = null;
-  let lastNotificationTime = 0;
+  let personAlertTimeout = null;
 
   function unlockAlerts() {
     try {
@@ -53,40 +60,20 @@
       if (audioCtx && audioCtx.state === "suspended") {
         audioCtx.resume();
       }
-      if ("Notification" in window && Notification.permission === "default") {
-        Notification.requestPermission().catch(() => {});
-      }
     } catch (_) {
-      // Ignore permission errors
+      // Ignore audio unlock errors
     }
   }
 
   window.addEventListener("pointerdown", unlockAlerts, { once: true });
   window.addEventListener("keydown", unlockAlerts, { once: true });
 
-  function showEyeClosedNotification() {
+  function showEyeClosedIndicator() {
     eyeClosedAlert.classList.remove("hidden");
     clearTimeout(eyeAlertTimeout);
     eyeAlertTimeout = setTimeout(() => {
       eyeClosedAlert.classList.add("hidden");
     }, 1500);
-
-    const nowMs = Date.now();
-    if (
-      "Notification" in window &&
-      Notification.permission === "granted" &&
-      nowMs - lastNotificationTime > 2000
-    ) {
-      lastNotificationTime = nowMs;
-      try {
-        new Notification("AI Virtual Mouse — Eyes Closed", {
-          body: "Eye closure / blink detected in Eye Tracking mode.",
-          tag: "ai-virtual-mouse-eye",
-        });
-      } catch (_) {
-        // Ignore notification errors
-      }
-    }
   }
 
   function playEyeClosedBeep() {
@@ -115,6 +102,42 @@
     } catch (_) {
       // Ignore audio errors if blocked by browser autoplay policy
     }
+  }
+
+  function playExtraPersonBeep() {
+    if (!soundEnabled) return;
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      if (!audioCtx) {
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(660.0, now);        // E5
+      osc.frequency.setValueAtTime(440.0, now + 0.12); // A4 descending warning
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.33);
+    } catch (_) {
+      // Ignore audio errors
+    }
+  }
+
+  function showExtraPersonIndicator() {
+    extraPersonAlert.classList.remove("hidden");
+    clearTimeout(personAlertTimeout);
+    personAlertTimeout = setTimeout(() => {
+      extraPersonAlert.classList.add("hidden");
+    }, 1500);
   }
 
   function sendConfig(payload) {
@@ -249,6 +272,7 @@
       }
 
       fpsValue.textContent = Number(data.fps || 0).toFixed(1);
+      eyeClosedCount.textContent = String(data.eye_closed_count ?? 0);
 
       if (data.coords) {
         coordsValue.textContent = `(${data.coords.landmark_x}, ${data.coords.landmark_y}) → (${data.coords.screen_x}, ${data.coords.screen_y})`;
@@ -262,6 +286,14 @@
 
       if (data.config) {
         updateOverlayBox(data.config.box_margin, data.frame_width, data.frame_height, data.active_source);
+        if (typeof data.config.person_alert_enabled === "boolean") {
+          personAlertEnabled = data.config.person_alert_enabled;
+          personAlertState.textContent = personAlertEnabled ? "ON" : "OFF";
+          personAlertBtn.classList.toggle("bg-m3-primaryContainer", personAlertEnabled);
+          personAlertBtn.classList.toggle("text-m3-onPrimaryContainer", personAlertEnabled);
+          personAlertBtn.classList.toggle("bg-m3-containerHigh", !personAlertEnabled);
+          personAlertBtn.classList.toggle("text-m3-onSurfaceVariant", !personAlertEnabled);
+        }
       }
 
       if (data.click_event) {
@@ -272,12 +304,21 @@
         data.active_source === "EYE" &&
         (Boolean(data.eyes_closed) || data.click_event === "LEFT_CLICK");
       if (eyesClosedNow) {
-        showEyeClosedNotification();
+        showEyeClosedIndicator();
         if (!wasEyesClosed) {
           playEyeClosedBeep();
         }
       }
       wasEyesClosed = Boolean(data.eyes_closed);
+
+      const extraPersonNow = Boolean(data.extra_person_detected);
+      if (extraPersonNow) {
+        showExtraPersonIndicator();
+        if (!wasExtraPerson) {
+          playExtraPersonBeep();
+        }
+      }
+      wasExtraPerson = extraPersonNow;
     };
   }
 
@@ -318,6 +359,10 @@
     sendConfig({ cursor_enabled: !cursorEnabled });
   });
 
+  personAlertBtn.addEventListener("click", () => {
+    sendConfig({ person_alert_enabled: !personAlertEnabled });
+  });
+
   soundToggleBtn.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
     unlockAlerts();
@@ -328,6 +373,11 @@
   });
 
   stopServerBtn.addEventListener("click", stopApplication);
+
+  resetEyeCountBtn.addEventListener("click", () => {
+    sendConfig({ action: "reset_eye_count" });
+    eyeClosedCount.textContent = "0";
+  });
 
   function openHelp() {
     helpModal.classList.remove("hidden");

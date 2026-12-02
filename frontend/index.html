@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI Virtual Mouse — Material 3 Dashboard</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23A8C7FA'%3E%3Cpath d='M13 1.07V9h7c0-4.08-3.05-7.44-7-7.93zM4 15c0 4.42 3.58 8 8 8s8-3.58 8-8v-4H4v4zm7-13.93C7.05 1.56 4 4.92 4 9h7V1.07z'/%3E%3C/svg%3E"
+  />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -129,6 +134,20 @@
           <span id="clickToastText">No Click</span>
         </div>
 
+        <div class="h-8 px-3 rounded-lg bg-m3-containerHigh border border-m3-outline/50 flex items-center gap-1.5">
+          <span class="material-symbols-rounded text-[16px] text-purple-300">visibility_off</span>
+          <span class="text-m3-onSurfaceVariant">Eyes Closed</span>
+          <span id="eyeClosedCount" class="font-mono font-medium text-purple-300">0</span>
+          <button
+            id="resetEyeCountBtn"
+            type="button"
+            title="Reset eye-closed counter"
+            class="ml-0.5 w-5 h-5 rounded-full hover:bg-white/10 text-m3-onSurfaceVariant hover:text-m3-onSurface flex items-center justify-center transition"
+          >
+            <span class="material-symbols-rounded text-[14px]">restart_alt</span>
+          </button>
+        </div>
+
         <button
           id="soundToggleBtn"
           type="button"
@@ -201,6 +220,15 @@
           <span class="material-symbols-rounded text-[18px]">visibility_off</span>
           <span>Eyes Closed Detected</span>
         </div>
+
+        <!-- Extra Person Pop-up Alert -->
+        <div
+          id="extraPersonAlert"
+          class="hidden pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 z-10 px-4 py-2 rounded-full bg-rose-500 text-white font-medium text-xs shadow-xl flex items-center gap-2 animate-pulse"
+        >
+          <span class="material-symbols-rounded text-[18px]">group_add</span>
+          <span>Another Person in Active Field</span>
+        </div>
       </div>
     </section>
 
@@ -250,6 +278,18 @@
             <span>OS Cursor Control</span>
           </span>
           <span id="cursorToggleState" class="font-mono text-xs px-2.5 py-0.5 rounded-full bg-black/30">ON</span>
+        </button>
+
+        <!-- Multi-Person Alert Toggle -->
+        <button
+          id="personAlertBtn"
+          class="w-full h-11 px-4 rounded-full text-sm font-medium bg-m3-primaryContainer text-m3-onPrimaryContainer hover:brightness-110 transition flex items-center justify-between"
+        >
+          <span class="flex items-center gap-2">
+            <span class="material-symbols-rounded text-[18px]">group_add</span>
+            <span>Multi-Person Alert</span>
+          </span>
+          <span id="personAlertState" class="font-mono text-xs px-2.5 py-0.5 rounded-full bg-black/30">ON</span>
         </button>
 
         <!-- M3 Error Pill Button -->
