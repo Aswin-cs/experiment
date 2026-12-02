@@ -130,6 +130,16 @@
         </div>
 
         <button
+          id="soundToggleBtn"
+          type="button"
+          title="Toggle sound alerts"
+          class="h-8 px-3 rounded-full bg-m3-containerHigh border border-m3-outline/50 text-m3-onSurface hover:bg-white/10 transition flex items-center gap-1.5 font-medium"
+        >
+          <span id="soundIcon" class="material-symbols-rounded text-[16px] text-m3-secondary">volume_up</span>
+          <span id="soundLabel">Sound ON</span>
+        </button>
+
+        <button
           id="helpBtn"
           type="button"
           title="How to use (H / ?)"
@@ -181,6 +191,15 @@
           >
             ACTIVE BOX
           </span>
+        </div>
+
+        <!-- Eye Closed Pop-up Notification -->
+        <div
+          id="eyeClosedAlert"
+          class="hidden pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-10 px-4 py-2 rounded-full bg-amber-400 text-slate-950 font-medium text-xs shadow-xl flex items-center gap-2 animate-bounce"
+        >
+          <span class="material-symbols-rounded text-[18px]">visibility_off</span>
+          <span>Eyes Closed Detected</span>
         </div>
       </div>
     </section>

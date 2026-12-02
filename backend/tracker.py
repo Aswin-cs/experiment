@@ -38,6 +38,7 @@ class TrackerConfig:
     blink_threshold: float = 0.19   # Eye Aspect Ratio threshold for deliberate blink click
     mode: str = "AUTO"          # AUTO | FINGER_ONLY | HEAD_ONLY | EYE_ONLY | PAUSED
     cursor_enabled: bool = True
+    sound_enabled: bool = True
 
 
 class VirtualMouseTracker:
@@ -68,6 +69,7 @@ class VirtualMouseTracker:
         self._left_cooldown = 0
         self._right_cooldown = 0
         self._blink_frames = 0
+        self._was_eyes_closed = False
         self._hotkey_p_down = False
         self._hotkey_q_down = False
 
@@ -77,6 +79,7 @@ class VirtualMouseTracker:
             "active_source": "IDLE",
             "cursor_enabled": self._config.cursor_enabled,
             "camera_available": False,
+            "eyes_closed": False,
             "coords": None,
             "click_event": None,
             "config": asdict(self._config),
@@ -120,6 +123,8 @@ class VirtualMouseTracker:
                     self._prev_x = None
                     self._prev_y = None
                 self._config.cursor_enabled = enabled
+            if "sound_enabled" in updates:
+                self._config.sound_enabled = bool(updates["sound_enabled"])
             return asdict(self._config)
 
     def get_latest_payload(self) -> dict[str, Any]:
@@ -173,6 +178,21 @@ class VirtualMouseTracker:
             cv2.LINE_AA,
         )
         return frame
+
+    def _play_eye_alert_sound(self) -> None:
+        """Play a short non-blocking Windows alert tone when eyes close in EYE_ONLY mode."""
+        if os.name != "nt":
+            return
+
+        def _beep() -> None:
+            try:
+                import winsound
+
+                winsound.Beep(880, 140)
+            except Exception:
+                pass
+
+        threading.Thread(target=_beep, daemon=True).start()
 
     def _poll_global_hotkeys(self) -> None:
         """Check global Windows hotkeys: Ctrl+Shift+P (toggle cursor) and Ctrl+Shift+Q (stop)."""
@@ -246,6 +266,7 @@ class VirtualMouseTracker:
                 active_source = "IDLE"
                 click_event: str | None = None
                 coords: dict[str, int] | None = None
+                eyes_closed = False
 
                 has_right_hand = results is not None and results.right_hand_landmarks is not None
                 has_face = results is not None and results.face_landmarks is not None
@@ -368,6 +389,9 @@ class VirtualMouseTracker:
                     avg_ear = (left_ear + right_ear) * 0.5
 
                     if avg_ear < cfg.blink_threshold:
+                        eyes_closed = True
+                        if not self._was_eyes_closed and cfg.sound_enabled:
+                            self._play_eye_alert_sound()
                         self._blink_frames += 1
                         if self._blink_frames == 2 and self._left_cooldown == 0:
                             if cfg.cursor_enabled:
@@ -376,6 +400,7 @@ class VirtualMouseTracker:
                             click_event = "LEFT_CLICK"
                     else:
                         self._blink_frames = 0
+                    self._was_eyes_closed = eyes_closed
 
                     mouth_open = abs(face_lms[14].y - face_lms[13].y)
                     if mouth_open > cfg.mouth_threshold and self._right_cooldown == 0:
@@ -385,6 +410,7 @@ class VirtualMouseTracker:
                         click_event = "RIGHT_CLICK"
                 else:
                     self._blink_frames = 0
+                    self._was_eyes_closed = False
 
                 ok, buffer = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 75])
                 frame_b64 = base64.b64encode(buffer).decode("ascii") if ok else ""
@@ -401,6 +427,7 @@ class VirtualMouseTracker:
                         "active_source": active_source,
                         "cursor_enabled": cfg.cursor_enabled,
                         "camera_available": camera_available,
+                        "eyes_closed": eyes_closed,
                         "coords": coords,
                         "click_event": click_event,
                         "config": asdict(cfg),

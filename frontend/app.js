@@ -23,6 +23,10 @@
   const cursorToggleBtn = document.getElementById("cursorToggleBtn");
   const cursorToggleState = document.getElementById("cursorToggleState");
   const stopServerBtn = document.getElementById("stopServerBtn");
+  const soundToggleBtn = document.getElementById("soundToggleBtn");
+  const soundIcon = document.getElementById("soundIcon");
+  const soundLabel = document.getElementById("soundLabel");
+  const eyeClosedAlert = document.getElementById("eyeClosedAlert");
   const helpBtn = document.getElementById("helpBtn");
   const helpModal = document.getElementById("helpModal");
   const closeHelpBtn = document.getElementById("closeHelpBtn");
@@ -32,8 +36,86 @@
   let ws = null;
   let currentMode = "AUTO";
   let cursorEnabled = true;
+  let soundEnabled = true;
+  let wasEyesClosed = false;
+  let audioCtx = null;
   let stoppedByUser = false;
   let toastTimeout = null;
+  let eyeAlertTimeout = null;
+  let lastNotificationTime = 0;
+
+  function unlockAlerts() {
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass && !audioCtx) {
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission().catch(() => {});
+      }
+    } catch (_) {
+      // Ignore permission errors
+    }
+  }
+
+  window.addEventListener("pointerdown", unlockAlerts, { once: true });
+  window.addEventListener("keydown", unlockAlerts, { once: true });
+
+  function showEyeClosedNotification() {
+    eyeClosedAlert.classList.remove("hidden");
+    clearTimeout(eyeAlertTimeout);
+    eyeAlertTimeout = setTimeout(() => {
+      eyeClosedAlert.classList.add("hidden");
+    }, 1500);
+
+    const nowMs = Date.now();
+    if (
+      "Notification" in window &&
+      Notification.permission === "granted" &&
+      nowMs - lastNotificationTime > 2000
+    ) {
+      lastNotificationTime = nowMs;
+      try {
+        new Notification("AI Virtual Mouse — Eyes Closed", {
+          body: "Eye closure / blink detected in Eye Tracking mode.",
+          tag: "ai-virtual-mouse-eye",
+        });
+      } catch (_) {
+        // Ignore notification errors
+      }
+    }
+  }
+
+  function playEyeClosedBeep() {
+    if (!soundEnabled) return;
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      if (!audioCtx) {
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(587.33, now);       // D5
+      osc.frequency.setValueAtTime(880.0, now + 0.08); // A5
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.23);
+    } catch (_) {
+      // Ignore audio errors if blocked by browser autoplay policy
+    }
+  }
 
   function sendConfig(payload) {
     if (ws && ws.readyState === WebSocket.OPEN) {
@@ -185,6 +267,17 @@
       if (data.click_event) {
         flashClick(data.click_event);
       }
+
+      const eyesClosedNow =
+        data.active_source === "EYE" &&
+        (Boolean(data.eyes_closed) || data.click_event === "LEFT_CLICK");
+      if (eyesClosedNow) {
+        showEyeClosedNotification();
+        if (!wasEyesClosed) {
+          playEyeClosedBeep();
+        }
+      }
+      wasEyesClosed = Boolean(data.eyes_closed);
     };
   }
 
@@ -223,6 +316,15 @@
 
   cursorToggleBtn.addEventListener("click", () => {
     sendConfig({ cursor_enabled: !cursorEnabled });
+  });
+
+  soundToggleBtn.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    unlockAlerts();
+    sendConfig({ sound_enabled: soundEnabled });
+    soundIcon.textContent = soundEnabled ? "volume_up" : "volume_off";
+    soundIcon.className = `material-symbols-rounded text-[16px] ${soundEnabled ? "text-m3-secondary" : "text-m3-onSurfaceVariant"}`;
+    soundLabel.textContent = soundEnabled ? "Sound ON" : "Sound OFF";
   });
 
   stopServerBtn.addEventListener("click", stopApplication);
