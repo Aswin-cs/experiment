@@ -32,6 +32,13 @@
   const extraPersonAlert = document.getElementById("extraPersonAlert");
   const personAlertBtn = document.getElementById("personAlertBtn");
   const personAlertState = document.getElementById("personAlertState");
+  const recordSkeletonBtn = document.getElementById("recordSkeletonBtn");
+  const recordSkeletonIcon = document.getElementById("recordSkeletonIcon");
+  const recordSkeletonLabel = document.getElementById("recordSkeletonLabel");
+  const recordSkeletonBadge = document.getElementById("recordSkeletonBadge");
+  const recordingDownloads = document.getElementById("recordingDownloads");
+  const downloadMp4Link = document.getElementById("downloadMp4Link");
+  const downloadJsonLink = document.getElementById("downloadJsonLink");
   const helpBtn = document.getElementById("helpBtn");
   const helpModal = document.getElementById("helpModal");
   const closeHelpBtn = document.getElementById("closeHelpBtn");
@@ -325,6 +332,21 @@
         }
       }
       wasExtraPerson = extraPersonNow;
+
+      const isRec = Boolean(data.recording_skeleton);
+      recordSkeletonIcon.textContent = isRec ? "stop_circle" : "fiber_manual_record";
+      recordSkeletonLabel.textContent = isRec ? "Stop Recording" : "Record Skeleton";
+      recordSkeletonBadge.textContent = isRec ? `REC ${data.recorded_frames || 0}f` : "IDLE";
+      recordSkeletonBtn.classList.toggle("bg-rose-600/30", isRec);
+      recordSkeletonBtn.classList.toggle("border-rose-400", isRec);
+      recordSkeletonBtn.classList.toggle("bg-m3-containerHigh", !isRec);
+      recordSkeletonBtn.classList.toggle("border-m3-outline/60", !isRec);
+
+      if (!isRec && data.last_recording) {
+        downloadMp4Link.href = `/recordings/${encodeURIComponent(data.last_recording.video_file)}`;
+        downloadJsonLink.href = `/recordings/${encodeURIComponent(data.last_recording.json_file)}`;
+        recordingDownloads.classList.remove("hidden");
+      }
     };
   }
 
@@ -367,6 +389,10 @@
 
   personAlertBtn.addEventListener("click", () => {
     sendConfig({ person_alert_enabled: !personAlertEnabled });
+  });
+
+  recordSkeletonBtn.addEventListener("click", () => {
+    sendConfig({ action: "toggle_skeleton_record" });
   });
 
   soundToggleBtn.addEventListener("click", () => {

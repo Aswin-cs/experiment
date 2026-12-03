@@ -6,6 +6,9 @@ import os
 
 # Fix Windows Media Foundation error -1072875772 on USB webcams before importing cv2
 os.environ.setdefault("OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS", "0")
+# Reduce verbose TensorFlow Lite / MediaPipe C++ startup logs
+os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
+os.environ.setdefault("GLOG_minloglevel", "2")
 
 import math
 import time

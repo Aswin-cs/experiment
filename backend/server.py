@@ -9,11 +9,11 @@ import os
 import signal
 from pathlib import Path
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from backend.tracker import VirtualMouseTracker
+from backend.tracker import RECORDINGS_DIR, VirtualMouseTracker
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
@@ -55,6 +55,16 @@ async def favicon() -> Response:
     return Response(status_code=204)
 
 
+@app.get("/recordings/{filename}")
+async def download_recording(filename: str) -> FileResponse:
+    """Serve recorded skeleton .mp4 or .json files for animation/video export."""
+    safe_name = Path(filename).name
+    target = RECORDINGS_DIR / safe_name
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="Recording not found")
+    return FileResponse(target, filename=safe_name)
+
+
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket) -> None:
     """Stream base64 JPEG preview frames + telemetry while receiving live config updates."""
@@ -72,6 +82,9 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                         break
                     if data.get("action") == "reset_eye_count":
                         tracker.reset_eye_closed_count()
+                        continue
+                    if data.get("action") == "toggle_skeleton_record":
+                        tracker.toggle_skeleton_recording()
                         continue
                     tracker.update_config(data)
             except json.JSONDecodeError:

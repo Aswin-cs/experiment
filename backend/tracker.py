@@ -6,14 +6,20 @@ import os
 
 # Fix Windows Media Foundation error -1072875772 on USB webcams before importing cv2
 os.environ.setdefault("OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS", "0")
+# Reduce verbose TensorFlow Lite / MediaPipe C++ startup logs
+os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
+os.environ.setdefault("GLOG_minloglevel", "2")
 
 import base64
 import ctypes
+import json
 import math
 import threading
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
+from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import cv2
@@ -25,6 +31,7 @@ pyautogui.FAILSAFE = False
 pyautogui.PAUSE = 0
 
 VALID_MODES = ("AUTO", "FINGER_ONLY", "HEAD_ONLY", "EYE_ONLY", "BODY_ONLY", "PAUSED")
+RECORDINGS_DIR = Path(__file__).resolve().parent.parent / "recordings"
 
 
 @dataclass
@@ -76,6 +83,14 @@ class VirtualMouseTracker:
         self._hotkey_p_down = False
         self._hotkey_q_down = False
 
+        self._record_lock = threading.Lock()
+        self._is_recording_skeleton = False
+        self._video_writer: cv2.VideoWriter | None = None
+        self._recording_base_name: str = ""
+        self._recording_start_time: float = 0.0
+        self._recorded_frames_json: list[dict[str, Any]] = []
+        self._last_recording: dict[str, Any] | None = None
+
         self._latest_payload: dict[str, Any] = {
             "fps": 0.0,
             "mode": self._config.mode,
@@ -85,6 +100,9 @@ class VirtualMouseTracker:
             "eyes_closed": False,
             "eye_closed_count": 0,
             "extra_person_detected": False,
+            "recording_skeleton": False,
+            "recorded_frames": 0,
+            "last_recording": None,
             "coords": None,
             "click_event": None,
             "config": asdict(self._config),
@@ -107,6 +125,63 @@ class VirtualMouseTracker:
         if self._thread is not None:
             self._thread.join(timeout=3.0)
             self._thread = None
+        self.stop_skeleton_recording()
+
+    def start_skeleton_recording(self) -> None:
+        """Begin recording skeleton-only video (.mp4) and landmark mocap (.json)."""
+        with self._record_lock:
+            if self._is_recording_skeleton:
+                return
+            RECORDINGS_DIR.mkdir(parents=True, exist_ok=True)
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            self._recording_base_name = f"skeleton_{stamp}"
+            video_path = RECORDINGS_DIR / f"{self._recording_base_name}.mp4"
+            fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+            self._video_writer = cv2.VideoWriter(
+                str(video_path), fourcc, 20.0, (self.width, self.height)
+            )
+            self._recording_start_time = time.perf_counter()
+            self._recorded_frames_json = []
+            self._is_recording_skeleton = True
+
+    def stop_skeleton_recording(self) -> dict[str, Any] | None:
+        """Finalize and save the skeleton-only .mp4 and .json mocap files."""
+        with self._record_lock:
+            if not self._is_recording_skeleton:
+                return self._last_recording
+            self._is_recording_skeleton = False
+            if self._video_writer is not None:
+                self._video_writer.release()
+                self._video_writer = None
+
+            json_filename = f"{self._recording_base_name}.json"
+            video_filename = f"{self._recording_base_name}.mp4"
+            json_path = RECORDINGS_DIR / json_filename
+            payload = {
+                "fps": 20.0,
+                "width": self.width,
+                "height": self.height,
+                "frame_count": len(self._recorded_frames_json),
+                "frames": self._recorded_frames_json,
+            }
+            json_path.write_text(json.dumps(payload), encoding="utf-8")
+            self._last_recording = {
+                "video_file": video_filename,
+                "json_file": json_filename,
+                "frame_count": len(self._recorded_frames_json),
+            }
+            self._recorded_frames_json = []
+            return self._last_recording
+
+    def toggle_skeleton_recording(self) -> bool:
+        """Toggle skeleton-only recording on/off and return the new active state."""
+        with self._record_lock:
+            currently_recording = self._is_recording_skeleton
+        if currently_recording:
+            self.stop_skeleton_recording()
+            return False
+        self.start_skeleton_recording()
+        return True
 
     def update_config(self, updates: dict[str, Any]) -> dict[str, Any]:
         """Apply partial live config updates from the WebSocket client."""
@@ -246,6 +321,87 @@ class VirtualMouseTracker:
             if self.on_stop is not None:
                 self.on_stop()
         self._hotkey_q_down = q_down
+
+    def _render_skeleton_canvas(
+        self,
+        fw: int,
+        fh: int,
+        results: Any,
+        mp_holistic: Any,
+    ) -> tuple[np.ndarray, dict[str, Any]]:
+        """Render a clean black-background skeleton frame + extract landmark data for animation."""
+        canvas = np.zeros((fh, fw, 3), dtype=np.uint8)
+        frame_data: dict[str, Any] = {
+            "t": round(time.perf_counter() - self._recording_start_time, 4),
+            "pose": None,
+            "left_hand": None,
+            "right_hand": None,
+            "face_contour": None,
+        }
+        if results is None:
+            return canvas, frame_data
+
+        def _extract(lms) -> list[list[float]]:
+            return [[round(lm.x, 5), round(lm.y, 5), round(lm.z, 5)] for lm in lms.landmark]
+
+        if results.pose_landmarks is not None:
+            pose_lms = results.pose_landmarks.landmark
+            frame_data["pose"] = _extract(results.pose_landmarks)
+            for s, e in mp_holistic.POSE_CONNECTIONS:
+                p1, p2 = pose_lms[s], pose_lms[e]
+                if p1.visibility > 0.45 and p2.visibility > 0.45:
+                    cv2.line(
+                        canvas,
+                        (int(p1.x * fw), int(p1.y * fh)),
+                        (int(p2.x * fw), int(p2.y * fh)),
+                        (94, 234, 212),
+                        2,
+                        cv2.LINE_AA,
+                    )
+            for lm in pose_lms:
+                if lm.visibility > 0.45:
+                    cv2.circle(canvas, (int(lm.x * fw), int(lm.y * fh)), 4, (255, 255, 255), -1, cv2.LINE_AA)
+
+        for hand_attr, color, key in (
+            ("right_hand_landmarks", (109, 213, 140), "right_hand"),
+            ("left_hand_landmarks", (250, 199, 168), "left_hand"),
+        ):
+            hand_obj = getattr(results, hand_attr, None)
+            if hand_obj is not None:
+                hlms = hand_obj.landmark
+                frame_data[key] = _extract(hand_obj)
+                for s, e in mp_holistic.HAND_CONNECTIONS:
+                    p1, p2 = hlms[s], hlms[e]
+                    cv2.line(
+                        canvas,
+                        (int(p1.x * fw), int(p1.y * fh)),
+                        (int(p2.x * fw), int(p2.y * fh)),
+                        color,
+                        2,
+                        cv2.LINE_AA,
+                    )
+                for lm in hlms:
+                    cv2.circle(canvas, (int(lm.x * fw), int(lm.y * fh)), 3, (255, 255, 255), -1, cv2.LINE_AA)
+
+        if results.face_landmarks is not None:
+            flms = results.face_landmarks.landmark
+            contour_indices = sorted({idx for pair in mp_holistic.FACEMESH_CONTOURS for idx in pair})
+            frame_data["face_contour"] = {
+                str(idx): [round(flms[idx].x, 5), round(flms[idx].y, 5), round(flms[idx].z, 5)]
+                for idx in contour_indices
+            }
+            for s, e in mp_holistic.FACEMESH_CONTOURS:
+                p1, p2 = flms[s], flms[e]
+                cv2.line(
+                    canvas,
+                    (int(p1.x * fw), int(p1.y * fh)),
+                    (int(p2.x * fw), int(p2.y * fh)),
+                    (180, 160, 255),
+                    1,
+                    cv2.LINE_AA,
+                )
+
+        return canvas, frame_data
 
     def _run_loop(self) -> None:
         cap = cv2.VideoCapture(self.camera_index)
@@ -546,6 +702,15 @@ class VirtualMouseTracker:
                     self._blink_frames = 0
                     self._was_eyes_closed = False
 
+                with self._record_lock:
+                    is_rec = self._is_recording_skeleton
+                    if is_rec and self._video_writer is not None:
+                        skel_canvas, skel_json = self._render_skeleton_canvas(fw, fh, results, mp_holistic)
+                        self._video_writer.write(skel_canvas)
+                        self._recorded_frames_json.append(skel_json)
+                    rec_frames = len(self._recorded_frames_json)
+                    last_rec = self._last_recording
+
                 ok, buffer = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 75])
                 frame_b64 = base64.b64encode(buffer).decode("ascii") if ok else ""
 
@@ -564,6 +729,9 @@ class VirtualMouseTracker:
                         "eyes_closed": eyes_closed,
                         "eye_closed_count": self._eye_closed_count,
                         "extra_person_detected": extra_person_detected,
+                        "recording_skeleton": is_rec,
+                        "recorded_frames": rec_frames,
+                        "last_recording": last_rec,
                         "coords": coords,
                         "click_event": click_event,
                         "config": asdict(cfg),
