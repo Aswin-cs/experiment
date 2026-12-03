@@ -24,7 +24,7 @@ import pyautogui
 pyautogui.FAILSAFE = False
 pyautogui.PAUSE = 0
 
-VALID_MODES = ("AUTO", "FINGER_ONLY", "HEAD_ONLY", "EYE_ONLY", "PAUSED")
+VALID_MODES = ("AUTO", "FINGER_ONLY", "HEAD_ONLY", "EYE_ONLY", "BODY_ONLY", "PAUSED")
 
 
 @dataclass
@@ -334,10 +334,12 @@ class VirtualMouseTracker:
 
                 has_right_hand = results is not None and results.right_hand_landmarks is not None
                 has_face = results is not None and results.face_landmarks is not None
+                has_pose = results is not None and results.pose_landmarks is not None
 
                 use_finger = False
                 use_head = False
                 use_eye = False
+                use_body = False
 
                 if cfg.mode == "PAUSED":
                     active_source = "PAUSED"
@@ -360,6 +362,10 @@ class VirtualMouseTracker:
                     if has_face and len(results.face_landmarks.landmark) > 473:
                         use_eye = True
                         active_source = "EYE"
+                elif cfg.mode == "BODY_ONLY":
+                    if has_pose:
+                        use_body = True
+                        active_source = "BODY"
 
                 if use_finger and results is not None:
                     x_min = min(cfg.box_margin, fw // 2 - 20)
@@ -474,6 +480,68 @@ class VirtualMouseTracker:
                             pyautogui.click(button="right")
                         self._right_cooldown = 20
                         click_event = "RIGHT_CLICK"
+                elif use_body and results is not None:
+                    self._blink_frames = 0
+                    self._was_eyes_closed = False
+
+                    x_min = min(cfg.box_margin, fw // 2 - 20)
+                    y_min = min(cfg.box_margin, fh // 2 - 20)
+                    x_max = fw - x_min
+                    y_max = fh - y_min
+
+                    pose_lms = results.pose_landmarks.landmark
+                    # Draw full-body skeleton connections
+                    for start_idx, end_idx in mp_holistic.POSE_CONNECTIONS:
+                        p1 = pose_lms[start_idx]
+                        p2 = pose_lms[end_idx]
+                        if p1.visibility > 0.45 and p2.visibility > 0.45:
+                            pt1 = (int(p1.x * fw), int(p1.y * fh))
+                            pt2 = (int(p2.x * fw), int(p2.y * fh))
+                            cv2.line(frame, pt1, pt2, (94, 234, 212), 2, cv2.LINE_AA)
+                    for lm in pose_lms:
+                        if lm.visibility > 0.45:
+                            cv2.circle(
+                                frame,
+                                (int(lm.x * fw), int(lm.y * fh)),
+                                4,
+                                (255, 255, 255),
+                                -1,
+                                cv2.LINE_AA,
+                            )
+
+                    # Track Right Wrist (16) for cursor control, falling back to Nose (0)
+                    r_wrist = pose_lms[16]
+                    pointer_lm = r_wrist if r_wrist.visibility > 0.45 else pose_lms[0]
+                    bx, by = int(pointer_lm.x * fw), int(pointer_lm.y * fh)
+                    cv2.circle(frame, (bx, by), 9, (0, 255, 255), -1, cv2.LINE_AA)
+
+                    sx, sy = self._move_cursor_px(
+                        bx, by, x_min, y_min, x_max, y_max, cfg.smoothing, cfg.cursor_enabled
+                    )
+                    coords = {"landmark_x": bx, "landmark_y": by, "screen_x": sx, "screen_y": sy}
+
+                    # Raise Left Wrist (15) above Left Shoulder (11) -> Left Click
+                    l_wrist = pose_lms[15]
+                    l_shoulder = pose_lms[11]
+                    if (
+                        l_wrist.visibility > 0.5
+                        and l_shoulder.visibility > 0.5
+                        and l_wrist.y < l_shoulder.y - 0.05
+                        and self._left_cooldown == 0
+                    ):
+                        if cfg.cursor_enabled:
+                            pyautogui.click(button="left")
+                        self._left_cooldown = 18
+                        click_event = "LEFT_CLICK"
+
+                    # Mouth Open (13 vs 14) -> Right Click when face is visible
+                    if has_face and self._right_cooldown == 0:
+                        face_lms = results.face_landmarks.landmark
+                        if abs(face_lms[14].y - face_lms[13].y) > cfg.mouth_threshold:
+                            if cfg.cursor_enabled:
+                                pyautogui.click(button="right")
+                            self._right_cooldown = 20
+                            click_event = "RIGHT_CLICK"
                 else:
                     self._blink_frames = 0
                     self._was_eyes_closed = False

@@ -6,11 +6,12 @@ A real-time, camera-based AI Virtual Mouse combining **finger tracking**, **head
 
 ## Features
 
-- **5 Tracking Modes**
+- **6 Tracking Modes**
   - **AUTO (Default):** Priority 1 tracks your right-hand Index Finger Tip (`8`) and Thumb Pinch (`4`) for Left Click; automatically falls back to Head Tracking when your hand leaves the frame.
   - **FINGER_ONLY:** Tracks Index Finger Tip (`8`) inside the active box; pinch Index (`8`) + Thumb (`4`) to Left Click.
   - **HEAD_ONLY:** Tracks Nose Tip (`1`) inside a tighter central box; open mouth (`13` vs `14`) to Right Click.
   - **EYE_ONLY:** Tracks iris centers (`468` & `473`); deliberate blink triggers Left Click, mouth open triggers Right Click, and includes an **Eyes Closed** counter + reset button.
+  - **BODY_ONLY:** Full-body pose skeleton tracking (`33` landmarks) using your Right Wrist (`16`, or Nose `0` fallback) to move the cursor, raising your Left Hand above your Left Shoulder (`15` above `11`) to Left Click, and opening your mouth to Right Click.
   - **PAUSED:** Freezes OS cursor movement while keeping the camera preview active.
 - **Material 3 Web Dashboard (`frontend/`)**
   - Live mirrored webcam viewport with dynamic active bounding box overlay and state badges.
@@ -71,7 +72,7 @@ Then open **http://127.0.0.1:8000** in your browser.
 
 | Shortcut | Action |
 | :--- | :--- |
-| `1` – `5` | Switch directly to `AUTO`, `FINGER`, `HEAD`, `EYE`, or `PAUSED` |
+| `1` – `6` | Switch directly to `AUTO`, `FINGER`, `HEAD`, `EYE`, `BODY`, or `PAUSED` |
 | `M` | Cycle through tracking modes |
 | `Space` | Toggle OS Cursor Control ON / OFF |
 | `H` or `?` | Open the Help dialog |

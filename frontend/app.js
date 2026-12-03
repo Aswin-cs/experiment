@@ -1,5 +1,5 @@
 (() => {
-  const MODES = ["AUTO", "FINGER_ONLY", "HEAD_ONLY", "EYE_ONLY", "PAUSED"];
+  const MODES = ["AUTO", "FINGER_ONLY", "HEAD_ONLY", "EYE_ONLY", "BODY_ONLY", "PAUSED"];
 
   const videoFeed = document.getElementById("videoFeed");
   const boundingBoxOverlay = document.getElementById("boundingBoxOverlay");
@@ -191,6 +191,12 @@
       overlayLabel.textContent = "EYE BOX";
       overlayLabel.className =
         "absolute -top-7 left-2.5 text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-m3-surface/95 text-purple-300 border border-purple-400/40 shadow";
+    } else if (activeSource === "BODY") {
+      stateBadge.className += "bg-teal-500/20 text-teal-200 border-teal-400/40";
+      boundingBoxOverlay.style.borderColor = "rgba(94, 234, 212, 0.9)";
+      overlayLabel.textContent = "BODY BOX";
+      overlayLabel.className =
+        "absolute -top-7 left-2.5 text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-m3-surface/95 text-teal-300 border border-teal-400/40 shadow";
     } else if (activeSource === "PAUSED") {
       stateBadge.className += "bg-amber-500/20 text-amber-200 border-amber-400/40";
       boundingBoxOverlay.style.borderColor = "rgba(196, 198, 208, 0.45)";
@@ -406,7 +412,8 @@
     else if (e.key === "2") sendConfig({ mode: "FINGER_ONLY" });
     else if (e.key === "3") sendConfig({ mode: "HEAD_ONLY" });
     else if (e.key === "4") sendConfig({ mode: "EYE_ONLY" });
-    else if (e.key === "5") sendConfig({ mode: "PAUSED" });
+    else if (e.key === "5") sendConfig({ mode: "BODY_ONLY" });
+    else if (e.key === "6") sendConfig({ mode: "PAUSED" });
     else if (e.key.toLowerCase() === "m") {
       const nextIdx = (MODES.indexOf(currentMode) + 1) % MODES.length;
       sendConfig({ mode: MODES[nextIdx] });

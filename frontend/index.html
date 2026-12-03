@@ -241,7 +241,7 @@
             <span class="material-symbols-rounded text-m3-primary text-[20px]">tune</span>
             <h2 class="text-sm font-medium text-m3-onSurface">Mode &amp; Control</h2>
           </div>
-          <span class="text-[11px] text-m3-onSurfaceVariant">1–5 &bull; M &bull; Space</span>
+          <span class="text-[11px] text-m3-onSurfaceVariant">1–6 &bull; M &bull; Space</span>
         </div>
 
         <!-- M3 Filter Chip Grid -->
@@ -262,7 +262,11 @@
             <span class="material-symbols-rounded text-[16px]">visibility</span>
             <span>EYE</span>
           </button>
-          <button data-mode="PAUSED" class="mode-btn col-span-2 h-10 px-3 rounded-xl text-xs font-medium border border-m3-outline/60 bg-m3-containerHigh hover:bg-white/10 transition flex items-center justify-center gap-1.5">
+          <button data-mode="BODY_ONLY" class="mode-btn h-10 px-3 rounded-xl text-xs font-medium border border-m3-outline/60 bg-m3-containerHigh hover:bg-white/10 transition flex items-center justify-center gap-1.5">
+            <span class="material-symbols-rounded text-[16px]">accessibility_new</span>
+            <span>BODY</span>
+          </button>
+          <button data-mode="PAUSED" class="mode-btn h-10 px-3 rounded-xl text-xs font-medium border border-m3-outline/60 bg-m3-containerHigh hover:bg-white/10 transition flex items-center justify-center gap-1.5">
             <span class="material-symbols-rounded text-[16px]">pause_circle</span>
             <span>PAUSED</span>
           </button>
@@ -415,14 +419,26 @@
         </div>
 
         <!-- Eye Actions -->
-        <div class="sm:col-span-2 rounded-2xl bg-m3-containerHigh/80 border border-m3-outline/40 p-4 flex flex-col gap-2">
+        <div class="rounded-2xl bg-m3-containerHigh/80 border border-m3-outline/40 p-4 flex flex-col gap-2">
           <div class="flex items-center gap-2 text-purple-300 font-medium text-sm">
             <span class="material-symbols-rounded text-[18px]">visibility</span>
             <span>Eye Mode (Iris Tracking)</span>
           </div>
           <ul class="text-xs text-m3-onSurfaceVariant space-y-1.5 leading-relaxed">
             <li><strong class="text-m3-onSurface">Move Cursor:</strong> Tracks your iris center inside the purple active box.</li>
-            <li><strong class="text-m3-onSurface">Left Click / Right Click:</strong> Deliberate blink for Left Click; open mouth wide for Right Click.</li>
+            <li><strong class="text-m3-onSurface">Left / Right Click:</strong> Deliberate blink for Left Click; open mouth wide for Right Click.</li>
+          </ul>
+        </div>
+
+        <!-- Full Body Actions -->
+        <div class="rounded-2xl bg-m3-containerHigh/80 border border-m3-outline/40 p-4 flex flex-col gap-2">
+          <div class="flex items-center gap-2 text-teal-300 font-medium text-sm">
+            <span class="material-symbols-rounded text-[18px]">accessibility_new</span>
+            <span>Full Body Mode (Pose)</span>
+          </div>
+          <ul class="text-xs text-m3-onSurfaceVariant space-y-1.5 leading-relaxed">
+            <li><strong class="text-m3-onSurface">Move Cursor:</strong> Tracks your full-body skeleton and Right Wrist (or Nose fallback).</li>
+            <li><strong class="text-m3-onSurface">Left / Right Click:</strong> Raise Left Hand above shoulder for Left Click; open mouth for Right Click.</li>
           </ul>
         </div>
       </div>
@@ -434,7 +450,7 @@
           <span>Shortcuts &amp; Global Hotkeys</span>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-m3-onSurfaceVariant">
-          <div><span class="font-mono text-m3-onSurface">1 – 5 / M</span> : Switch or cycle modes</div>
+          <div><span class="font-mono text-m3-onSurface">1 – 6 / M</span> : Switch or cycle modes</div>
           <div><span class="font-mono text-m3-onSurface">Space</span> : Pause / resume cursor</div>
           <div><span class="font-mono text-m3-onSurface">H / ?</span> : Open this help guide</div>
           <div><span class="font-mono text-m3-onSurface">Q</span> : Stop server &amp; tracker</div>
