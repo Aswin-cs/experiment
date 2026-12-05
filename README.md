@@ -16,6 +16,7 @@ A real-time, camera-based AI Virtual Mouse combining **finger tracking**, **head
 - **Material 3 Web Dashboard (`frontend/`)**
   - Live mirrored webcam viewport with dynamic active bounding box overlay and state badges.
   - Real-time WebSocket tuning sliders: **Cursor Smoothing** (`1`–`15`), **Active Box Margin** (`10px`–`200px`), and **Pinch Click Threshold** (`15px`–`60px`).
+  - **Skeleton-Only Recording (`.mp4` + `.json`):** Records a black-background skeleton-only video (Pose, Left/Right Hands, Face Contours) alongside timestamped 3D mocap landmark JSON in `recordings/`, with direct **MP4** and **Mocap JSON** download buttons for animation and video editing.
   - **Sound Alerts** (`Sound ON/OFF`) with distinct tones for **Eyes Closed** and **Multi-Person Alert** (when another person enters the active field).
   - Built-in **Help** guide (`H` or `?`) and live telemetry bar (FPS, landmark/screen coordinates, WebSocket status, click flash, and Eyes Closed count).
 - **Global Windows Hotkeys**
@@ -38,6 +39,7 @@ A real-time, camera-based AI Virtual Mouse combining **finger tracking**, **head
 ├── config.py            # Tunable constants for standalone OpenCV mode
 ├── controller.py        # PyAutoGUI cursor mapper, smoothing, drag-and-drop, scroll
 ├── main.py              # Standalone OpenCV HUD application (alternative to web UI)
+├── recordings/          # Exported skeleton-only .mp4 videos and .json mocap files
 ├── requirements.txt     # Pinned Python dependencies
 └── .gitignore
 ```
