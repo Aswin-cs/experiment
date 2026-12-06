@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from backend.tracker import RECORDINGS_DIR, VirtualMouseTracker
+from backend.tracker import RECORDINGS_DIR, SCREENSHOTS_DIR, VirtualMouseTracker
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
@@ -62,6 +62,16 @@ async def download_recording(filename: str) -> FileResponse:
     target = RECORDINGS_DIR / safe_name
     if not target.is_file():
         raise HTTPException(status_code=404, detail="Recording not found")
+    return FileResponse(target, filename=safe_name)
+
+
+@app.get("/screenshots/{filename}")
+async def download_screenshot(filename: str) -> FileResponse:
+    """Serve captured peace-sign screenshot PNG files."""
+    safe_name = Path(filename).name
+    target = SCREENSHOTS_DIR / safe_name
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="Screenshot not found")
     return FileResponse(target, filename=safe_name)
 
 

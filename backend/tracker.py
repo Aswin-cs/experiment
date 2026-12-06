@@ -32,6 +32,7 @@ pyautogui.PAUSE = 0
 
 VALID_MODES = ("AUTO", "FINGER_ONLY", "HEAD_ONLY", "EYE_ONLY", "BODY_ONLY", "PAUSED")
 RECORDINGS_DIR = Path(__file__).resolve().parent.parent / "recordings"
+SCREENSHOTS_DIR = Path(__file__).resolve().parent.parent / "screenshots"
 
 
 @dataclass
@@ -76,6 +77,8 @@ class VirtualMouseTracker:
         self._prev_y: float | None = None
         self._left_cooldown = 0
         self._right_cooldown = 0
+        self._screenshot_cooldown = 0
+        self._peace_frames = 0
         self._blink_frames = 0
         self._was_eyes_closed = False
         self._eye_closed_count = 0
@@ -90,6 +93,7 @@ class VirtualMouseTracker:
         self._recording_start_time: float = 0.0
         self._recorded_frames_json: list[dict[str, Any]] = []
         self._last_recording: dict[str, Any] | None = None
+        self._last_screenshot: str | None = None
 
         self._latest_payload: dict[str, Any] = {
             "fps": 0.0,
@@ -103,6 +107,7 @@ class VirtualMouseTracker:
             "recording_skeleton": False,
             "recorded_frames": 0,
             "last_recording": None,
+            "last_screenshot": None,
             "coords": None,
             "click_event": None,
             "config": asdict(self._config),
@@ -282,6 +287,45 @@ class VirtualMouseTracker:
 
         threading.Thread(target=_beep, daemon=True).start()
 
+    def _play_screenshot_sound(self) -> None:
+        """Play a short two-note shutter chime when a peace-sign screenshot is taken."""
+        if os.name != "nt":
+            return
+
+        def _beep() -> None:
+            try:
+                import winsound
+
+                winsound.Beep(1046, 80)
+                winsound.Beep(1318, 100)
+            except Exception:
+                pass
+
+        threading.Thread(target=_beep, daemon=True).start()
+
+    @staticmethod
+    def _is_peace_sign(hand_lms) -> bool:
+        """Return True when index (8) & middle (12) are raised/spread and ring (16) & pinky (20) are folded."""
+        index_up = hand_lms[8].y < hand_lms[6].y - 0.03
+        middle_up = hand_lms[12].y < hand_lms[10].y - 0.03
+        ring_down = hand_lms[16].y > hand_lms[14].y
+        pinky_down = hand_lms[20].y > hand_lms[18].y
+        v_spread = math.hypot(hand_lms[8].x - hand_lms[12].x, hand_lms[8].y - hand_lms[12].y) > 0.045
+        return index_up and middle_up and ring_down and pinky_down and v_spread
+
+    def _take_screenshot(self, sound_enabled: bool) -> str | None:
+        """Capture a full-screen screenshot into screenshots/ and return the filename."""
+        try:
+            SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
+            filename = f"screenshot_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png"
+            img = pyautogui.screenshot()
+            img.save(str(SCREENSHOTS_DIR / filename))
+            if sound_enabled:
+                self._play_screenshot_sound()
+            return filename
+        except Exception:
+            return None
+
     def _play_extra_person_sound(self) -> None:
         """Play a distinct two-tone warning sound when another person enters the active box."""
         if os.name != "nt":
@@ -297,6 +341,45 @@ class VirtualMouseTracker:
                 pass
 
         threading.Thread(target=_beep, daemon=True).start()
+
+    def _play_screenshot_sound(self) -> None:
+        """Play a short two-note shutter chime when a peace-sign screenshot is taken."""
+        if os.name != "nt":
+            return
+
+        def _beep() -> None:
+            try:
+                import winsound
+
+                winsound.Beep(1046, 80)
+                winsound.Beep(1318, 100)
+            except Exception:
+                pass
+
+        threading.Thread(target=_beep, daemon=True).start()
+
+    @staticmethod
+    def _is_peace_sign(hand_lms) -> bool:
+        """Return True when index (8) & middle (12) are raised/spread and ring (16) & pinky (20) are folded."""
+        index_up = hand_lms[8].y < hand_lms[6].y - 0.03
+        middle_up = hand_lms[12].y < hand_lms[10].y - 0.03
+        ring_down = hand_lms[16].y > hand_lms[14].y
+        pinky_down = hand_lms[20].y > hand_lms[18].y
+        v_spread = math.hypot(hand_lms[8].x - hand_lms[12].x, hand_lms[8].y - hand_lms[12].y) > 0.045
+        return index_up and middle_up and ring_down and pinky_down and v_spread
+
+    def _take_screenshot(self, sound_enabled: bool) -> str | None:
+        """Capture a full-screen screenshot into screenshots/ and return the filename."""
+        try:
+            SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
+            filename = f"screenshot_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png"
+            img = pyautogui.screenshot()
+            img.save(str(SCREENSHOTS_DIR / filename))
+            if sound_enabled:
+                self._play_screenshot_sound()
+            return filename
+        except Exception:
+            return None
 
     def _poll_global_hotkeys(self) -> None:
         """Check global Windows hotkeys: Ctrl+Shift+P (toggle cursor) and Ctrl+Shift+Q (stop)."""
@@ -436,6 +519,8 @@ class VirtualMouseTracker:
                     self._left_cooldown -= 1
                 if self._right_cooldown > 0:
                     self._right_cooldown -= 1
+                if self._screenshot_cooldown > 0:
+                    self._screenshot_cooldown -= 1
 
                 if camera_available:
                     ret, raw_frame = cap.read()
@@ -551,6 +636,17 @@ class VirtualMouseTracker:
                             pyautogui.click(button="left")
                         self._left_cooldown = 15
                         click_event = "LEFT_CLICK"
+
+                    if pinch_px >= cfg.pinch_threshold and self._is_peace_sign(hand_lms):
+                        self._peace_frames += 1
+                        if self._peace_frames == 3 and self._screenshot_cooldown == 0:
+                            saved_name = self._take_screenshot(cfg.sound_enabled)
+                            if saved_name:
+                                self._last_screenshot = saved_name
+                                click_event = "SCREENSHOT"
+                            self._screenshot_cooldown = 45
+                    else:
+                        self._peace_frames = 0
 
                 elif use_head and results is not None:
                     # Tighter central box for comfortable neck movement
@@ -732,6 +828,7 @@ class VirtualMouseTracker:
                         "recording_skeleton": is_rec,
                         "recorded_frames": rec_frames,
                         "last_recording": last_rec,
+                        "last_screenshot": self._last_screenshot,
                         "coords": coords,
                         "click_event": click_event,
                         "config": asdict(cfg),

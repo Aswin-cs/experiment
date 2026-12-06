@@ -238,19 +238,25 @@
 
   function flashClick(clickEvent) {
     if (!clickEvent) return;
-    clickToastText.textContent = clickEvent === "LEFT_CLICK" ? "LEFT CLICK!" : "RIGHT CLICK!";
-    clickToast.className =
-      "h-8 px-3 rounded-lg font-medium uppercase tracking-wider flex items-center gap-1.5 transition-all duration-150 scale-105 " +
-      (clickEvent === "LEFT_CLICK"
-        ? "bg-m3-secondary text-m3-bg border border-m3-secondary"
-        : "bg-m3-primary text-m3-onPrimary border border-m3-primary");
+    if (clickEvent === "SCREENSHOT") {
+      clickToastText.textContent = "SCREENSHOT!";
+      clickToast.className =
+        "h-8 px-3 rounded-lg font-medium uppercase tracking-wider flex items-center gap-1.5 transition-all duration-150 scale-105 bg-amber-400 text-slate-950 border border-amber-300";
+    } else {
+      clickToastText.textContent = clickEvent === "LEFT_CLICK" ? "LEFT CLICK!" : "RIGHT CLICK!";
+      clickToast.className =
+        "h-8 px-3 rounded-lg font-medium uppercase tracking-wider flex items-center gap-1.5 transition-all duration-150 scale-105 " +
+        (clickEvent === "LEFT_CLICK"
+          ? "bg-m3-secondary text-m3-bg border border-m3-secondary"
+          : "bg-m3-primary text-m3-onPrimary border border-m3-primary");
+    }
 
     clearTimeout(toastTimeout);
     toastTimeout = setTimeout(() => {
       clickToastText.textContent = "No Click";
       clickToast.className =
         "h-8 px-3 rounded-lg bg-m3-containerHigh border border-m3-outline/50 text-m3-onSurfaceVariant font-medium uppercase tracking-wider flex items-center gap-1.5 transition-all duration-150";
-    }, 650);
+    }, 850);
   }
 
   function connectWebSocket() {
