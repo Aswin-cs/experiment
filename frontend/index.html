@@ -329,6 +329,18 @@
           </a>
         </div>
 
+        <div id="screenshotDownloadWrap" class="hidden flex items-center justify-between gap-2 text-xs px-1">
+          <a
+            id="downloadScreenshotLink"
+            href="#"
+            download
+            class="w-full h-8 rounded-full bg-m3-containerHigh border border-amber-400/50 hover:bg-white/10 text-amber-300 flex items-center justify-center gap-1.5 font-medium transition"
+          >
+            <span class="material-symbols-rounded text-[15px]">photo_camera</span>
+            <span id="downloadScreenshotLabel">Download Latest Screenshot</span>
+          </a>
+        </div>
+
         <!-- M3 Error Pill Button -->
         <button
           id="stopServerBtn"
@@ -436,6 +448,7 @@
           <ul class="text-xs text-m3-onSurfaceVariant space-y-1.5 leading-relaxed">
             <li><strong class="text-m3-onSurface">Move Cursor:</strong> Point your right index finger inside the green active box.</li>
             <li><strong class="text-m3-onSurface">Left Click:</strong> Pinch your index finger tip and thumb tip together.</li>
+            <li><strong class="text-m3-onSurface">Pause Control:</strong> Hold an Open Palm (🖐️ all fingers up) to freeze cursor movement.</li>
             <li><strong class="text-m3-onSurface">Screenshot:</strong> Show a Peace sign (✌️ index &amp; middle fingers up) to capture &amp; save a PNG.</li>
           </ul>
         </div>
@@ -505,6 +518,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=4"></script>
+  <script src="/static/app.js?v=5"></script>
 </body>
 </html>

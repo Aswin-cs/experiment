@@ -304,6 +304,16 @@ class VirtualMouseTracker:
         threading.Thread(target=_beep, daemon=True).start()
 
     @staticmethod
+    def _is_open_palm(hand_lms) -> bool:
+        """Return True when all four main fingers (index, middle, ring, pinky) are extended."""
+        return (
+            hand_lms[8].y < hand_lms[6].y - 0.02
+            and hand_lms[12].y < hand_lms[10].y - 0.02
+            and hand_lms[16].y < hand_lms[14].y - 0.02
+            and hand_lms[20].y < hand_lms[18].y - 0.02
+        )
+
+    @staticmethod
     def _is_peace_sign(hand_lms) -> bool:
         """Return True when index (8) & middle (12) are raised/spread and ring (16) & pinky (20) are folded."""
         index_up = hand_lms[8].y < hand_lms[6].y - 0.03
@@ -357,6 +367,16 @@ class VirtualMouseTracker:
                 pass
 
         threading.Thread(target=_beep, daemon=True).start()
+
+    @staticmethod
+    def _is_open_palm(hand_lms) -> bool:
+        """Return True when all four main fingers (index, middle, ring, pinky) are extended."""
+        return (
+            hand_lms[8].y < hand_lms[6].y - 0.02
+            and hand_lms[12].y < hand_lms[10].y - 0.02
+            and hand_lms[16].y < hand_lms[14].y - 0.02
+            and hand_lms[20].y < hand_lms[18].y - 0.02
+        )
 
     @staticmethod
     def _is_peace_sign(hand_lms) -> bool:
@@ -625,28 +645,44 @@ class VirtualMouseTracker:
                     cv2.circle(frame, (tx, ty), 7, (255, 0, 255), -1, cv2.LINE_AA)
                     cv2.line(frame, (ix, iy), (tx, ty), (0, 255, 255), 2)
 
-                    sx, sy = self._move_cursor_px(
-                        ix, iy, x_min, y_min, x_max, y_max, cfg.smoothing, cfg.cursor_enabled
-                    )
-                    coords = {"landmark_x": ix, "landmark_y": iy, "screen_x": sx, "screen_y": sy}
-
                     pinch_px = math.hypot(ix - tx, iy - ty)
-                    if pinch_px < cfg.pinch_threshold and self._left_cooldown == 0:
-                        if cfg.cursor_enabled:
-                            pyautogui.click(button="left")
-                        self._left_cooldown = 15
-                        click_event = "LEFT_CLICK"
-
-                    if pinch_px >= cfg.pinch_threshold and self._is_peace_sign(hand_lms):
-                        self._peace_frames += 1
-                        if self._peace_frames == 3 and self._screenshot_cooldown == 0:
-                            saved_name = self._take_screenshot(cfg.sound_enabled)
-                            if saved_name:
-                                self._last_screenshot = saved_name
-                                click_event = "SCREENSHOT"
-                            self._screenshot_cooldown = 45
-                    else:
+                    if pinch_px >= cfg.pinch_threshold and self._is_open_palm(hand_lms):
+                        active_source = "PAUSED"
+                        self._prev_x = None
+                        self._prev_y = None
                         self._peace_frames = 0
+                        cv2.putText(
+                            frame,
+                            "OPEN PALM: PAUSED",
+                            (16, 36),
+                            cv2.FONT_HERSHEY_SIMPLEX,
+                            0.75,
+                            (0, 191, 255),
+                            2,
+                            cv2.LINE_AA,
+                        )
+                    else:
+                        sx, sy = self._move_cursor_px(
+                            ix, iy, x_min, y_min, x_max, y_max, cfg.smoothing, cfg.cursor_enabled
+                        )
+                        coords = {"landmark_x": ix, "landmark_y": iy, "screen_x": sx, "screen_y": sy}
+
+                        if pinch_px < cfg.pinch_threshold and self._left_cooldown == 0:
+                            if cfg.cursor_enabled:
+                                pyautogui.click(button="left")
+                            self._left_cooldown = 15
+                            click_event = "LEFT_CLICK"
+
+                        if pinch_px >= cfg.pinch_threshold and self._is_peace_sign(hand_lms):
+                            self._peace_frames += 1
+                            if self._peace_frames == 3 and self._screenshot_cooldown == 0:
+                                saved_name = self._take_screenshot(cfg.sound_enabled)
+                                if saved_name:
+                                    self._last_screenshot = saved_name
+                                    click_event = "SCREENSHOT"
+                                self._screenshot_cooldown = 45
+                        else:
+                            self._peace_frames = 0
 
                 elif use_head and results is not None:
                     # Tighter central box for comfortable neck movement

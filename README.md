@@ -7,8 +7,8 @@ A real-time, camera-based AI Virtual Mouse combining **finger tracking**, **head
 ## Features
 
 - **6 Tracking Modes**
-  - **AUTO (Default):** Priority 1 tracks your right-hand Index Finger Tip (`8`) and Thumb Pinch (`4`) for Left Click (plus Peace sign `✌️` for Screenshot); automatically falls back to Head Tracking when your hand leaves the frame.
-  - **FINGER_ONLY:** Tracks Index Finger Tip (`8`) inside the active box; pinch Index (`8`) + Thumb (`4`) to Left Click, or show a Peace sign (`✌️`) to capture a full-screen screenshot into `screenshots/`.
+  - **AUTO (Default):** Priority 1 tracks your right-hand Index Finger Tip (`8`) and Thumb Pinch (`4`) for Left Click (plus Open Palm `🖐️` to pause control and Peace sign `✌️` for Screenshot); automatically falls back to Head Tracking when your hand leaves the frame.
+  - **FINGER_ONLY:** Tracks Index Finger Tip (`8`) inside the active box; pinch Index (`8`) + Thumb (`4`) to Left Click, hold Open Palm (`🖐️`) to pause cursor control, or show a Peace sign (`✌️`) to capture a full-screen screenshot into `screenshots/`.
   - **HEAD_ONLY:** Tracks Nose Tip (`1`) inside a tighter central box; open mouth (`13` vs `14`) to Right Click.
   - **EYE_ONLY:** Tracks iris centers (`468` & `473`); deliberate blink triggers Left Click, mouth open triggers Right Click, and includes an **Eyes Closed** counter + reset button.
   - **BODY_ONLY:** Full-body pose skeleton tracking (`33` landmarks) using your Right Wrist (`16`, or Nose `0` fallback) to move the cursor, raising your Left Hand above your Left Shoulder (`15` above `11`) to Left Click, and opening your mouth to Right Click.

@@ -39,6 +39,9 @@
   const recordingDownloads = document.getElementById("recordingDownloads");
   const downloadMp4Link = document.getElementById("downloadMp4Link");
   const downloadJsonLink = document.getElementById("downloadJsonLink");
+  const screenshotDownloadWrap = document.getElementById("screenshotDownloadWrap");
+  const downloadScreenshotLink = document.getElementById("downloadScreenshotLink");
+  const downloadScreenshotLabel = document.getElementById("downloadScreenshotLabel");
   const helpBtn = document.getElementById("helpBtn");
   const helpModal = document.getElementById("helpModal");
   const closeHelpBtn = document.getElementById("closeHelpBtn");
@@ -352,6 +355,12 @@
         downloadMp4Link.href = `/recordings/${encodeURIComponent(data.last_recording.video_file)}`;
         downloadJsonLink.href = `/recordings/${encodeURIComponent(data.last_recording.json_file)}`;
         recordingDownloads.classList.remove("hidden");
+      }
+
+      if (data.last_screenshot) {
+        downloadScreenshotLink.href = `/screenshots/${encodeURIComponent(data.last_screenshot)}`;
+        downloadScreenshotLabel.textContent = `Download ${data.last_screenshot}`;
+        screenshotDownloadWrap.classList.remove("hidden");
       }
     };
   }
