@@ -78,7 +78,9 @@ class VirtualMouseTracker:
         self._left_cooldown = 0
         self._right_cooldown = 0
         self._screenshot_cooldown = 0
+        self._theme_cooldown = 0
         self._peace_frames = 0
+        self._thumbs_up_frames = 0
         self._blink_frames = 0
         self._was_eyes_closed = False
         self._eye_closed_count = 0
@@ -314,6 +316,21 @@ class VirtualMouseTracker:
         )
 
     @staticmethod
+    def _is_thumbs_up(hand_lms) -> bool:
+        """Return True when thumb (4) is raised upward and the other four fingers are folded."""
+        thumb_up = (
+            hand_lms[4].y < hand_lms[3].y - 0.03
+            and hand_lms[4].y < hand_lms[5].y - 0.03
+        )
+        fingers_folded = (
+            hand_lms[8].y > hand_lms[6].y
+            and hand_lms[12].y > hand_lms[10].y
+            and hand_lms[16].y > hand_lms[14].y
+            and hand_lms[20].y > hand_lms[18].y
+        )
+        return thumb_up and fingers_folded
+
+    @staticmethod
     def _is_peace_sign(hand_lms) -> bool:
         """Return True when index (8) & middle (12) are raised/spread and ring (16) & pinky (20) are folded."""
         index_up = hand_lms[8].y < hand_lms[6].y - 0.03
@@ -377,6 +394,21 @@ class VirtualMouseTracker:
             and hand_lms[16].y < hand_lms[14].y - 0.02
             and hand_lms[20].y < hand_lms[18].y - 0.02
         )
+
+    @staticmethod
+    def _is_thumbs_up(hand_lms) -> bool:
+        """Return True when thumb (4) is raised upward and the other four fingers are folded."""
+        thumb_up = (
+            hand_lms[4].y < hand_lms[3].y - 0.03
+            and hand_lms[4].y < hand_lms[5].y - 0.03
+        )
+        fingers_folded = (
+            hand_lms[8].y > hand_lms[6].y
+            and hand_lms[12].y > hand_lms[10].y
+            and hand_lms[16].y > hand_lms[14].y
+            and hand_lms[20].y > hand_lms[18].y
+        )
+        return thumb_up and fingers_folded
 
     @staticmethod
     def _is_peace_sign(hand_lms) -> bool:
@@ -541,6 +573,8 @@ class VirtualMouseTracker:
                     self._right_cooldown -= 1
                 if self._screenshot_cooldown > 0:
                     self._screenshot_cooldown -= 1
+                if self._theme_cooldown > 0:
+                    self._theme_cooldown -= 1
 
                 if camera_available:
                     ret, raw_frame = cap.read()
@@ -683,6 +717,14 @@ class VirtualMouseTracker:
                                 self._screenshot_cooldown = 45
                         else:
                             self._peace_frames = 0
+
+                        if pinch_px >= cfg.pinch_threshold and self._is_thumbs_up(hand_lms):
+                            self._thumbs_up_frames += 1
+                            if self._thumbs_up_frames == 3 and self._theme_cooldown == 0:
+                                click_event = "LIKE_THEME"
+                                self._theme_cooldown = 30
+                        else:
+                            self._thumbs_up_frames = 0
 
                 elif use_head and results is not None:
                     # Tighter central box for comfortable neck movement

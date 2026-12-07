@@ -1,5 +1,7 @@
 (() => {
   const MODES = ["AUTO", "FINGER_ONLY", "HEAD_ONLY", "EYE_ONLY", "BODY_ONLY", "PAUSED"];
+  const BG_THEMES = ["#111318", "#161329", "#0E1D17", "#23121B", "#1E1910"];
+  let bgThemeIdx = 0;
 
   const videoFeed = document.getElementById("videoFeed");
   const boundingBoxOverlay = document.getElementById("boundingBoxOverlay");
@@ -241,7 +243,13 @@
 
   function flashClick(clickEvent) {
     if (!clickEvent) return;
-    if (clickEvent === "SCREENSHOT") {
+    if (clickEvent === "LIKE_THEME") {
+      bgThemeIdx = (bgThemeIdx + 1) % BG_THEMES.length;
+      document.body.style.backgroundColor = BG_THEMES[bgThemeIdx];
+      clickToastText.textContent = "LIKE 👍 THEME";
+      clickToast.className =
+        "h-8 px-3 rounded-lg font-medium uppercase tracking-wider flex items-center gap-1.5 transition-all duration-150 scale-105 bg-m3-primary text-m3-onPrimary border border-m3-primary";
+    } else if (clickEvent === "SCREENSHOT") {
       clickToastText.textContent = "SCREENSHOT!";
       clickToast.className =
         "h-8 px-3 rounded-lg font-medium uppercase tracking-wider flex items-center gap-1.5 transition-all duration-150 scale-105 bg-amber-400 text-slate-950 border border-amber-300";
