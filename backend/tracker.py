@@ -81,6 +81,7 @@ class VirtualMouseTracker:
         self._theme_cooldown = 0
         self._peace_frames = 0
         self._thumbs_up_frames = 0
+        self._okay_frames = 0
         self._blink_frames = 0
         self._was_eyes_closed = False
         self._eye_closed_count = 0
@@ -316,6 +317,15 @@ class VirtualMouseTracker:
         )
 
     @staticmethod
+    def _is_okay_sign(hand_lms) -> bool:
+        """Return True when middle (12), ring (16), and pinky (20) are extended (paired with index-thumb pinch)."""
+        return (
+            hand_lms[12].y < hand_lms[10].y - 0.03
+            and hand_lms[16].y < hand_lms[14].y - 0.03
+            and hand_lms[20].y < hand_lms[18].y - 0.03
+        )
+
+    @staticmethod
     def _is_thumbs_up(hand_lms) -> bool:
         """Return True when thumb (4) is raised upward and the other four fingers are folded."""
         thumb_up = (
@@ -393,6 +403,15 @@ class VirtualMouseTracker:
             and hand_lms[12].y < hand_lms[10].y - 0.02
             and hand_lms[16].y < hand_lms[14].y - 0.02
             and hand_lms[20].y < hand_lms[18].y - 0.02
+        )
+
+    @staticmethod
+    def _is_okay_sign(hand_lms) -> bool:
+        """Return True when middle (12), ring (16), and pinky (20) are extended (paired with index-thumb pinch)."""
+        return (
+            hand_lms[12].y < hand_lms[10].y - 0.03
+            and hand_lms[16].y < hand_lms[14].y - 0.03
+            and hand_lms[20].y < hand_lms[18].y - 0.03
         )
 
     @staticmethod
@@ -701,11 +720,30 @@ class VirtualMouseTracker:
                         )
                         coords = {"landmark_x": ix, "landmark_y": iy, "screen_x": sx, "screen_y": sy}
 
-                        if pinch_px < cfg.pinch_threshold and self._left_cooldown == 0:
-                            if cfg.cursor_enabled:
-                                pyautogui.click(button="left")
-                            self._left_cooldown = 15
-                            click_event = "LEFT_CLICK"
+                        if pinch_px < cfg.pinch_threshold and self._is_okay_sign(hand_lms):
+                            self._okay_frames += 1
+                            cv2.putText(
+                                frame,
+                                f"OKAY SIGN: STOPPING ({self._okay_frames}/10)",
+                                (16, 36),
+                                cv2.FONT_HERSHEY_SIMPLEX,
+                                0.75,
+                                (0, 80, 255),
+                                2,
+                                cv2.LINE_AA,
+                            )
+                            if self._okay_frames >= 10:
+                                click_event = "STOP_APP"
+                                self._running = False
+                                if self.on_stop is not None:
+                                    self.on_stop()
+                        else:
+                            self._okay_frames = 0
+                            if pinch_px < cfg.pinch_threshold and self._left_cooldown == 0:
+                                if cfg.cursor_enabled:
+                                    pyautogui.click(button="left")
+                                self._left_cooldown = 15
+                                click_event = "LEFT_CLICK"
 
                         if pinch_px >= cfg.pinch_threshold and self._is_peace_sign(hand_lms):
                             self._peace_frames += 1

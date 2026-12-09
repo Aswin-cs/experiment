@@ -243,7 +243,17 @@
 
   function flashClick(clickEvent) {
     if (!clickEvent) return;
-    if (clickEvent === "LIKE_THEME") {
+    if (clickEvent === "STOP_APP") {
+      stoppedByUser = true;
+      updateStateBadge("PAUSED");
+      wsStatus.textContent = "Stopped (👌)";
+      wsStatus.className = "font-medium text-m3-error";
+      wsDot.className = "w-2.5 h-2.5 rounded-full bg-m3-error";
+      clickToastText.textContent = "STOPPING APP";
+      clickToast.className =
+        "h-8 px-3 rounded-lg font-medium uppercase tracking-wider flex items-center gap-1.5 transition-all duration-150 scale-105 bg-m3-errorContainer text-m3-onErrorContainer border border-m3-error";
+      return;
+    } else if (clickEvent === "LIKE_THEME") {
       bgThemeIdx = (bgThemeIdx + 1) % BG_THEMES.length;
       document.body.style.backgroundColor = BG_THEMES[bgThemeIdx];
       clickToastText.textContent = "LIKE 👍 THEME";
