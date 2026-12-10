@@ -48,6 +48,7 @@ class TrackerConfig:
     cursor_enabled: bool = True
     sound_enabled: bool = True
     person_alert_enabled: bool = True
+    skeleton_only: bool = False
 
 
 class VirtualMouseTracker:
@@ -215,6 +216,8 @@ class VirtualMouseTracker:
                 self._config.sound_enabled = bool(updates["sound_enabled"])
             if "person_alert_enabled" in updates:
                 self._config.person_alert_enabled = bool(updates["person_alert_enabled"])
+            if "skeleton_only" in updates:
+                self._config.skeleton_only = bool(updates["skeleton_only"])
             return asdict(self._config)
 
     def reset_eye_closed_count(self) -> None:
@@ -914,6 +917,7 @@ class VirtualMouseTracker:
                     self._blink_frames = 0
                     self._was_eyes_closed = False
 
+                skel_canvas: np.ndarray | None = None
                 with self._record_lock:
                     is_rec = self._is_recording_skeleton
                     if is_rec and self._video_writer is not None:
@@ -923,7 +927,14 @@ class VirtualMouseTracker:
                     rec_frames = len(self._recorded_frames_json)
                     last_rec = self._last_recording
 
-                ok, buffer = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 75])
+                if cfg.skeleton_only:
+                    if skel_canvas is None:
+                        skel_canvas, _ = self._render_skeleton_canvas(fw, fh, results, mp_holistic)
+                    display_frame = skel_canvas
+                else:
+                    display_frame = frame
+
+                ok, buffer = cv2.imencode(".jpg", display_frame, [cv2.IMWRITE_JPEG_QUALITY, 75])
                 frame_b64 = base64.b64encode(buffer).decode("ascii") if ok else ""
 
                 now = time.perf_counter()

@@ -16,6 +16,7 @@ A real-time, camera-based AI Virtual Mouse combining **finger tracking**, **head
 - **Material 3 Web Dashboard (`frontend/`)**
   - Live mirrored webcam viewport with dynamic active bounding box overlay and state badges.
   - Real-time WebSocket tuning sliders: **Cursor Smoothing** (`1`–`15`), **Active Box Margin** (`10px`–`200px`), and **Pinch Click Threshold** (`15px`–`60px`).
+  - **Skeleton-Only View (`S`):** Toggle the live viewport between the webcam feed and a black-background skeleton/points-only view (Pose, Hands, and Face Contours).
   - **Skeleton-Only Recording (`.mp4` + `.json`):** Records a black-background skeleton-only video (Pose, Left/Right Hands, Face Contours) alongside timestamped 3D mocap landmark JSON in `recordings/`, with direct **MP4** and **Mocap JSON** download buttons for animation and video editing.
   - **Sound Alerts** (`Sound ON/OFF`) with distinct tones for **Eyes Closed** and **Multi-Person Alert** (when another person enters the active field).
   - Built-in **Help** guide (`H` or `?`) and live telemetry bar (FPS, landmark/screen coordinates, WebSocket status, click flash, and Eyes Closed count).
@@ -77,6 +78,7 @@ Then open **http://127.0.0.1:8000** in your browser.
 | `1` – `6` | Switch directly to `AUTO`, `FINGER`, `HEAD`, `EYE`, `BODY`, or `PAUSED` |
 | `M` | Cycle through tracking modes |
 | `Space` | Toggle OS Cursor Control ON / OFF |
+| `S` | Toggle Skeleton-Only View ON / OFF |
 | `H` or `?` | Open the Help dialog |
 | `Q` or `Esc` | Stop the tracker & server (or close Help dialog) |
 | `Ctrl + Shift + P` | Global pause / resume cursor control |

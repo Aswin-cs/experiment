@@ -34,6 +34,8 @@
   const extraPersonAlert = document.getElementById("extraPersonAlert");
   const personAlertBtn = document.getElementById("personAlertBtn");
   const personAlertState = document.getElementById("personAlertState");
+  const skeletonViewBtn = document.getElementById("skeletonViewBtn");
+  const skeletonViewState = document.getElementById("skeletonViewState");
   const recordSkeletonBtn = document.getElementById("recordSkeletonBtn");
   const recordSkeletonIcon = document.getElementById("recordSkeletonIcon");
   const recordSkeletonLabel = document.getElementById("recordSkeletonLabel");
@@ -55,6 +57,7 @@
   let cursorEnabled = true;
   let soundEnabled = true;
   let personAlertEnabled = true;
+  let skeletonOnly = false;
   let wasEyesClosed = false;
   let wasExtraPerson = false;
   let audioCtx = null;
@@ -334,6 +337,14 @@
           personAlertBtn.classList.toggle("bg-m3-containerHigh", !personAlertEnabled);
           personAlertBtn.classList.toggle("text-m3-onSurfaceVariant", !personAlertEnabled);
         }
+        if (typeof data.config.skeleton_only === "boolean") {
+          skeletonOnly = data.config.skeleton_only;
+          skeletonViewState.textContent = skeletonOnly ? "ON" : "OFF";
+          skeletonViewBtn.classList.toggle("bg-teal-500/25", skeletonOnly);
+          skeletonViewBtn.classList.toggle("border-teal-400", skeletonOnly);
+          skeletonViewBtn.classList.toggle("bg-m3-containerHigh", !skeletonOnly);
+          skeletonViewBtn.classList.toggle("border-m3-outline/60", !skeletonOnly);
+        }
       }
 
       if (data.click_event) {
@@ -424,6 +435,10 @@
     sendConfig({ person_alert_enabled: !personAlertEnabled });
   });
 
+  skeletonViewBtn.addEventListener("click", () => {
+    sendConfig({ skeleton_only: !skeletonOnly });
+  });
+
   recordSkeletonBtn.addEventListener("click", () => {
     sendConfig({ action: "toggle_skeleton_record" });
   });
@@ -479,6 +494,8 @@
     } else if (e.code === "Space") {
       e.preventDefault();
       sendConfig({ cursor_enabled: !cursorEnabled });
+    } else if (e.key.toLowerCase() === "s") {
+      sendConfig({ skeleton_only: !skeletonOnly });
     } else if (e.key.toLowerCase() === "h" || e.key === "?") {
       openHelp();
     } else if (e.key.toLowerCase() === "q" || e.key === "Escape") {
