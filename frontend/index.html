@@ -56,13 +56,19 @@
       user-select: none;
     }
 
-    /* Material Design 3 Slider */
+    /* Material Design 3 Slider with dynamic filled track */
     input[type="range"].m3-slider {
       -webkit-appearance: none;
       appearance: none;
-      height: 6px;
+      height: 8px;
       border-radius: 9999px;
-      background: #363942;
+      background: linear-gradient(
+        to right,
+        #a8c7fa 0%,
+        #a8c7fa var(--pct, 30%),
+        #363942 var(--pct, 30%),
+        #363942 100%
+      );
       outline: none;
     }
     input[type="range"].m3-slider::-webkit-slider-thumb {
@@ -71,9 +77,9 @@
       width: 20px;
       height: 20px;
       border-radius: 9999px;
-      background: #a8c7fa;
-      border: 3px solid #111318;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      background: #d3e3fd;
+      border: 3px solid #0842a0;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
       cursor: pointer;
       transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
@@ -93,7 +99,7 @@
 </head>
 <body class="bg-m3-bg text-m3-onSurface min-h-screen flex flex-col font-sans antialiased transition-colors duration-500">
   <!-- Material 3 Top App Bar -->
-  <header class="bg-m3-surface border-b border-m3-outline/40 px-6 py-3.5 sticky top-0 z-20">
+  <header class="bg-m3-surface/90 backdrop-blur-md border-b border-m3-outline/40 px-6 py-3 sticky top-0 z-20">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3.5">
         <div class="w-10 h-10 rounded-2xl bg-m3-primaryContainer text-m3-onPrimaryContainer flex items-center justify-center shadow-sm">
@@ -229,6 +235,16 @@
           <span class="material-symbols-rounded text-[18px]">group_add</span>
           <span>Another Person in Active Field</span>
         </div>
+      </div>
+
+      <!-- Quick Gesture Reference Strip -->
+      <div class="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-m3-onSurfaceVariant">
+        <span class="px-2.5 py-1 rounded-full bg-m3-containerHigh/90 border border-m3-outline/40">🤏 Pinch: Left Click</span>
+        <span class="px-2.5 py-1 rounded-full bg-m3-containerHigh/90 border border-m3-outline/40">😮 Mouth: Right Click</span>
+        <span class="px-2.5 py-1 rounded-full bg-m3-containerHigh/90 border border-m3-outline/40">✌️ Peace: Screenshot</span>
+        <span class="px-2.5 py-1 rounded-full bg-m3-containerHigh/90 border border-m3-outline/40">🖐️ Palm: Pause</span>
+        <span class="px-2.5 py-1 rounded-full bg-m3-containerHigh/90 border border-m3-outline/40">👍 Like: Theme</span>
+        <span class="px-2.5 py-1 rounded-full bg-m3-containerHigh/90 border border-m3-outline/40">👌 Okay: Stop</span>
       </div>
     </section>
 
@@ -533,6 +549,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=6"></script>
+  <script src="/static/app.js?v=7"></script>
 </body>
 </html>

@@ -403,21 +403,34 @@
     wsDot.className = "w-2.5 h-2.5 rounded-full bg-m3-outline";
   }
 
+  function updateSliderTrack(slider) {
+    const min = Number(slider.min || 0);
+    const max = Number(slider.max || 100);
+    const val = Number(slider.value || min);
+    const pct = ((val - min) / Math.max(1, max - min)) * 100;
+    slider.style.setProperty("--pct", `${pct}%`);
+  }
+
+  [smoothingSlider, marginSlider, pinchSlider].forEach(updateSliderTrack);
+
   smoothingSlider.addEventListener("input", (e) => {
     const val = Number(e.target.value);
     smoothingVal.textContent = String(val);
+    updateSliderTrack(e.target);
     sendConfig({ smoothing: val });
   });
 
   marginSlider.addEventListener("input", (e) => {
     const val = Number(e.target.value);
     marginVal.textContent = `${val}px`;
+    updateSliderTrack(e.target);
     sendConfig({ box_margin: val });
   });
 
   pinchSlider.addEventListener("input", (e) => {
     const val = Number(e.target.value);
     pinchVal.textContent = `${val}px`;
+    updateSliderTrack(e.target);
     sendConfig({ pinch_threshold: val });
   });
 
